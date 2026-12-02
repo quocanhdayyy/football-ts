@@ -3,7 +3,7 @@ import { Prisma, UserRole } from "../generated/prisma/client";
 import { getUsers, getUserById, createUser, updateUser, deleteUser } from "../services/user.service";
 import type { CreateUserInput, UpdateUserInput } from "../services/user.service";
 import { currentUser } from "../middleware/auth.middleware";
-import { ApiError } from "../utils/api-handler";
+import { ApiError } from "../utils/api";
 
 class UserInputError extends Error {}
 const parseId = (value: unknown) => {

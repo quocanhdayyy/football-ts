@@ -1,6 +1,6 @@
 import { prisma } from "../config/prisma";
 import { Prisma } from "../generated/prisma/client";
-import { InputError } from "../utils/api-validation";
+import { InputError } from "../utils/api";
 import { readPosition } from "../config/player-positions";
 
 export type CreateRequirementInput = {

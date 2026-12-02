@@ -1,9 +1,9 @@
 import { prisma } from "../../config/prisma";
 import { Prisma } from "../../generated/prisma/client";
-import { ApiError } from "../../utils/api-handler";
+import { ApiError } from "../../utils/api";
 import { writeAudit } from "../audit-log.service";
 import type { AuditContext } from "../audit-log.service";
-import { validateV3Config, ENGINE_VERSION } from "./v3/config";
+import { validateV3Config, ENGINE_VERSION } from "./config";
 const v3Where = { parameters: { path: ["engineVersion"], equals: ENGINE_VERSION } };
 
 export type ConfigInput = {
@@ -22,6 +22,7 @@ export const createConfig = (data: ConfigInput, context: AuditContext) => prisma
 });
 export const updateConfig = (id: number, data: Partial<ConfigInput>, context: AuditContext) => prisma.$transaction(async tx => {
   const old = await tx.scoringConfig.findUniqueOrThrow({ where: { id } });
+  validateV3Config(old);
   if (await tx.matchResult.count({ where: { configId: id } })) throw new ApiError(409, "Phiên bản đã có kết quả. Hãy tạo phiên bản cấu hình mới.");
   const weights = { ...old, ...data };
   if (!weights.financialWeight.add(weights.squadWeight).add(weights.riskWeight).equals(1)) throw new ApiError(400, "Tổng trọng số ba trụ cột phải bằng 1.");

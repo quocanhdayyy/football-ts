@@ -4,7 +4,7 @@ import {
   getPlayers, getPlayerById, createPlayer, updatePlayer, deletePlayer,
 } from "../services/player.service";
 import type { CreatePlayerInput, UpdatePlayerInput } from "../services/player.service";
-import { InputError } from "../utils/api-validation";
+import { InputError } from "../utils/api";
 import { currentUser } from "../middleware/auth.middleware";
 
 const parseId = (value: unknown): number => {

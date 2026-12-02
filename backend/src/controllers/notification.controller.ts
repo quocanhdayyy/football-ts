@@ -1,5 +1,5 @@
-import { endpoint, pageQuery, requireFound, ownerWhere } from "../utils/api-handler";
-import { readObject, readId, readInteger, readText, InputError } from "../utils/api-validation";
+import { endpoint, pageQuery, requireFound, ownerWhere, readObject, readId, readInteger, readText, InputError } from "../utils/api";
+
 import { ownerScope } from "../middleware/auth.middleware";
 import { NotificationType } from "../generated/prisma/client";
 import * as service from "../services/notification.service";

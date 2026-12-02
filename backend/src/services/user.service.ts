@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { prisma } from "../config/prisma";
 import { Prisma } from "../generated/prisma/client";
 import type { UserRole } from "../generated/prisma/client";
-import { ApiError } from "../utils/api-handler";
+import { ApiError } from "../utils/api";
 
 const scryptAsync = promisify(scrypt);
 const publicFields = { id: true, username: true, email: true, role: true, createdAt: true } as const;

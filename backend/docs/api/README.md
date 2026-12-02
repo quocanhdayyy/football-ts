@@ -6,6 +6,7 @@ Chọn mục để đọc đúng phần cần dùng:
 - [API quản lý thực thể](#entities)
 - [Matching V3 — F/S/R, xếp hạng và lịch sử](#matching-v3)
 - [Bàn giao FE, OpenAPI và thứ tự gọi](#fe-handoff)
+- [Chạy thử và kiểm thử](#testing)
 
 ## Access
 
@@ -20,7 +21,7 @@ Gửi `Authorization: Bearer <accessToken>` cho mọi API dữ liệu. Token có
 | --- | --- | --- |
 | clubs, players, contracts, player-stats, injury-history | Chỉ GET | CRUD |
 | users | Không truy cập; dùng auth/me xem mình | CRUD |
-| club-requirements, shortlists | CRUD dữ liệu của mình | CRUD tất cả |
+| club-requirements, shortlist-lists, shortlist-items | CRUD dữ liệu của mình | CRUD tất cả |
 
 POST nhu cầu và Shortlist tự lấy chủ sở hữu từ token, kể cả khi Admin tạo mới.
 **Không gửi `userId` trong body**. Nếu gửi, API trả 400.
@@ -28,7 +29,7 @@ PATCH không đổi chủ sở hữu. API danh sách của Scout chỉ trả d�
 ID cá nhân của người khác trả 404 để không tiết lộ sự tồn tại của dữ liệu.
 401 = thiếu/sai token; 403 = không có quyền; 404 = không tìm thấy bản ghi trong phạm vi được phép.
 
-API `/api/player-stats/:id` dùng **ID thống kê**, trả `playerId` và `playerName` để nhận diện cầu thủ. Thống kê quan sát giữ nguyên; `estimate` chứa ước tính cơ bản cũ và `metrics` chứa [đầu vào V3](../data/README.md#v3-metrics). Mỗi `metrics.values.<chỉ_số>` có `value`, `unit`, `status`, `basis` và căn cứ. `metrics.stale=true` khi hồ sơ/thống kê nền thay đổi; cần chạy lại bước chuẩn bị trước khi dùng. Sửa thống kê qua API xóa cả hai bộ suy luận cũ. Engine V3 dùng metrics còn hợp lệ theo chế độ dữ liệu đã chọn.
+API `/api/player-stats/:id` dùng **ID thống kê**, trả `playerId` và `playerName` để nhận diện cầu thủ. Thống kê quan sát giữ nguyên; `estimate` chứa ước tính cơ bản cũ và `metrics` chứa [đầu vào V3](../data.md#v3-metrics). Mỗi `metrics.values.<chỉ_số>` có `value`, `unit`, `status`, `basis` và căn cứ. `metrics.stale=true` khi hồ sơ/thống kê nền thay đổi; cần chạy lại bước chuẩn bị trước khi dùng. Sửa thống kê qua API xóa cả hai bộ suy luận cũ. Engine V3 dùng metrics còn hợp lệ theo chế độ dữ liệu đã chọn.
 
 API danh sách `/api/player-stats` giữ dữ liệu cơ bản và `estimate`; phần `metrics` chỉ trả trong API chi tiết để tránh tải bằng chứng của toàn bộ cầu thủ cùng lúc.
 
@@ -56,7 +57,7 @@ POST /api/club-requirements:
 {"clubId":1,"position":"CM","minAge":18,"maxAge":25,"budget":"30000000","salaryLimit":"2000000","priority":1}
 ```
 
-POST /api/shortlists:
+POST /api/shortlist-items:
 ```json
 {"playerId":4,"requirementId":3,"note":"Theo dõi"}
 ```
@@ -69,7 +70,7 @@ backend luôn kiểm tra quyền, không dựa vào việc frontend ẩn nút.
 
 - /api/transfers: Scout đọc; Admin CRUD.
 - /api/shortlist-lists: quản lý danh sách có tên theo chủ sở hữu.
-- /api/shortlist-items: alias rõ nghĩa cho /api/shortlists, hỗ trợ chọn shortlistId khi tạo.
+- /api/shortlist-items: quản lý cầu thủ trong danh sách, hỗ trợ chọn shortlistId khi tạo.
 - /api/notifications: chủ sở hữu đọc/đánh dấu đã đọc/xóa; Admin được tạo.
 - /api/scoring-configs: Admin quản lý; Scout đọc cấu hình active.
 - /api/match-results: đọc/xóa lịch sử theo chủ sở hữu, không tự nhập điểm.
@@ -134,7 +135,7 @@ DELETE /api/shortlist-lists/:id — chỉ xóa khi không còn mục; còn mục
 Scout chỉ truy cập danh sách của mình, Admin truy cập tất cả; POST luôn tạo cho User từ token.
 
 API các mục: /api/shortlist-items có GET danh sách, GET /:id, POST, PATCH /:id, DELETE /:id.
-/api/shortlists là alias cũ, giữ tương thích. Danh sách item toàn cục hiện chưa phân trang;
+Alias cũ `/api/shortlists` đã gỡ và trả 404; chỉ dùng `/api/shortlist-items`. Danh sách item toàn cục hiện chưa phân trang;
 frontend ưu tiên GET /api/shortlist-lists/:id/items khi hiển thị theo danh sách.
 
 POST item:
@@ -177,6 +178,8 @@ Các endpoint sau chỉ Admin:
 - DELETE /api/scoring-configs/:id — chỉ khi không active và không có kết quả.
 
 Tạo cấu hình từ `data.config` của GET `/api/matching/v3/template`, đổi name/version rồi POST. Chỉ nhận `parameters.engineVersion = "matching-v3.0.0"` và ma trận hiện hành. Cấu hình unversioned/V1 bị từ chối. Trọng số S dùng `{ "role": 1 }`; các quy tắc V3 được kiểm tra đầy đủ trước khi lưu/kích hoạt.
+
+Controller chỉ nhận tiêu chí F `fee/salary/contract`, S `role`, R `injury/resale`, đủ khóa và tổng từng nhóm bằng 1. PATCH không chuyển cấu hình V1 thành V3; muốn thêm cấu hình V3 thì tạo phiên bản mới từ template.
 
 Không gửi isActive; dùng endpoint activate. Chỉ một cấu hình V3 được active; endpoint danh sách/chi tiết/active chỉ trả V3. Cấu hình cũ được giữ nếu cần đọc snapshot lịch sử nhưng không thể kích hoạt lại. Phiên bản đã có MatchResult không được sửa; tạo version mới thay vì ghi đè.
 
@@ -322,9 +325,8 @@ PATCH trả 200. Mỗi phần được gửi phải đầy đủ; phần bỏ qu
 
 ### Thử và kiểm tra
 
-Trang `/login` đã thêm ba lựa chọn GET mới vào mục Thử API backend, dùng phiên đăng nhập hiện tại.
-Chọn Xác minh hồ sơ thì ô ID phải là ID cầu thủ. Danh sách rỗng là chưa có dữ liệu, không phải lỗi.
-Trang thử hiện chỉ đọc; dùng HTTP client/Terminal để gửi các request tạo/sửa/xóa trong ví dụ.
+Dùng Postman/curl để gọi API với Bearer token từ `POST /api/auth/login`; xem [hướng dẫn](#testing). UI test `/login` đã gỡ.
+API `/api/player-data-verifications/:playerId` dùng ID cầu thủ. Danh sách rỗng là chưa có dữ liệu, không phải lỗi.
 
 Trong thư mục backend, `npm run test:matching-api` kiểm tra các endpoint mới bằng tài khoản và dữ liệu tạm, rồi dọn fixture.
 `npm run test:matching-data` kiểm tra ràng buộc database bằng transaction rollback.
@@ -333,7 +335,7 @@ Trong thư mục backend, `npm run test:matching-api` kiểm tra các endpoint m
 
 ## Matching V3 — giai đoạn 3
 
-Tất cả cần `Authorization: Bearer <accessToken>`; dùng ID cầu thủ, không dùng ID thống kê. [Công thức, chính sách thiếu dữ liệu và snapshot](../data/README.md#v3-stage-3).
+Tất cả cần `Authorization: Bearer <accessToken>`; dùng ID cầu thủ, không dùng ID thống kê. [Công thức, chính sách thiếu dữ liệu và snapshot](../data.md#v3-stage-3).
 
 | Endpoint | Công dụng |
 | --- | --- |
@@ -376,7 +378,7 @@ Response có envelope `{status:"success",data:...}`. Evaluate trả `status` COM
 
 Rank/search trả `ranked`, `incomplete`, `excluded`, `meta`. Xếp hạng toàn bộ rồi mới giới hạn topN và phân trang. Ba danh sách phân trang độc lập cùng page/pageSize; `rankedPages` cho danh sách xếp hạng, `totalPages` cho trang xa nhất của cả ba; `rankedCount` là tổng người đủ điểm trước topN. `meta.totalCandidates` là số ứng viên được xét. Mở chi tiết từng người để giải thích thiếu/loại, không coi null là 0.
 
-`save:true` chỉ lưu COMPLETE vào MatchResult + AuditLog; đọc lại qua GET `/api/match-results/:id` theo phân quyền hiện có. Snapshot có `engineVersion`, nguồn, cấu hình và trọng số thực của lần tính. Thay dữ liệu hiện tại không sửa lịch sử cũ. Không tự thêm shortlist. Form `/login` chỉ còn Matching V3 và bản thử vai trò V3.
+`save:true` chỉ lưu COMPLETE vào MatchResult + AuditLog; đọc lại qua GET `/api/match-results/:id` theo phân quyền hiện có. Snapshot có `engineVersion`, nguồn, cấu hình và trọng số thực của lần tính. Thay dữ liệu hiện tại không sửa lịch sử cũ. Không tự thêm shortlist. UI test `/login` đã gỡ; gọi API bằng HTTP client hoặc từ FE.
 
 
 <a id="fe-handoff"></a>
@@ -398,8 +400,8 @@ Hợp đồng máy đọc: [matching-v3.openapi.json](matching-v3.openapi.json).
 | 5. Tìm ứng viên | POST `/api/matching/v3/search` | Gửi requirementId, season, roleIds, strategy/options; hiển thị ba nhóm ranked/incomplete/excluded |
 | 6. Xem/chấm riêng | POST `/api/matching/v3/evaluate` | Gửi playerId; xem điểm, tiêu chí, cảnh báo và phần thiếu |
 | 7. Lưu lần tính | evaluate với save:true | Chỉ COMPLETE mới saved:true và có resultId; không tự thêm shortlist |
-| 8. Chọn cầu thủ | POST `/api/shortlists` | user chọn thì gửi playerId, requirementId, note; trùng cùng danh sách trả 409 |
-| 9. Xem lại | GET `/api/match-results/:id`, GET `/api/shortlists` | Snapshot giữ đầu vào cũ. Sửa nhu cầu hoặc báo giá phải gọi Matching lại |
+| 8. Chọn cầu thủ | POST `/api/shortlist-items` | user chọn thì gửi playerId, requirementId, note; trùng cùng danh sách trả 409 |
+| 9. Xem lại | GET `/api/match-results/:id`, GET `/api/shortlist-items` | Snapshot giữ đầu vào cũ. Sửa nhu cầu hoặc báo giá phải gọi Matching lại |
 
 Các API CRUD dùng envelope `{status:"success",data:...}`. Live Matching trả điểm number/null; lịch sử và các trường tiền của Prisma Decimal trả chuỗi. Không dùng `Number(null)` để hiển thị điểm vì sẽ thành 0. HTTP 200 chưa chắc đủ điểm: kiểm tra `data.status`, `complete`, `missing`, `excluded` và `saved`.
 
@@ -460,3 +462,93 @@ FE ở máy khác cần một backend URL truy cập được hoặc database/d�
 Chạy `npx prisma migrate deploy --config prisma7.config.ts` rồi khởi động lại backend. Migration `20261118090000_retire_matching_v1` tắt active của cấu hình cũ, giữ V3 active nếu đã có; nếu chưa có thì tạo/chọn cấu hình mặc định V3 trong DB. CHECK `scoring_configs_active_v3_only` chặn kích hoạt engine khác qua SQL. Unique index hiện tại tiếp tục bảo đảm một active duy nhất.
 
 Đã xóa engine, preview/demo, route, form và test tính điểm V1. FE gọi các API V3 trong OpenAPI; không có alias âm thầm chuyển payload V1 sang V3. Lịch sử MatchResult/snapshot cũ và các migration đã chạy vẫn giữ nguyên; không tính lại hay đổi nghĩa điểm lịch sử.
+
+Migration `20261126090000_remove_unused_legacy_scoring_configs` xóa cấu hình không phải V3 nếu đã tắt và không có MatchResult tham chiếu. Cấu hình V3 và cấu hình cũ đang được lịch sử sử dụng được giữ nguyên.
+
+<a id="testing"></a>
+
+## Thử backend Matching V3
+
+Backend chỉ phục vụ API. UI test `/login` và `/login-assets/*` đã gỡ, trả 404. API đăng nhập `/api/auth/login` vẫn hoạt động. Dùng Postman/curl cho đến khi có giao diện mới.
+
+<a id="v3-strategies"></a>
+
+### Chạy và đăng nhập
+
+Trong `backend`, chuẩn bị `.env` có `DATABASE_URL`, rồi chạy:
+
+```bash
+npx prisma migrate deploy --config prisma7.config.ts
+PORT=3001 npm run dev
+```
+
+Ví dụ dùng cổng 3001 để tránh trùng ứng dụng khác; mặc định vẫn là 3000 nếu không đặt `PORT`. Trong Postman đặt `baseUrl = http://localhost:3001/api`.
+
+1. `GET {{baseUrl}}/health`: kiểm tra server đang phản hồi; endpoint này chưa kiểm tra kết nối database.
+2. `POST {{baseUrl}}/auth/login`, body JSON `{"email":"<email tài khoản>","password":"<mật khẩu>"}`. Dùng tài khoản đã được cấp; repo không chứa mật khẩu thật.
+3. Lấy `data.accessToken`, đặt Authorization → Bearer Token cho các request tiếp theo. `GET {{baseUrl}}/auth/me` kiểm tra phiên, `POST {{baseUrl}}/auth/logout` hủy phiên.
+
+Migration tạo cấu hình V3 mặc định trong DB và kích hoạt nếu chưa có cấu hình V3 active. Nếu chưa có Admin, chạy `npm run admin:create`. Không cần tạo lại tài khoản mỗi lần test.
+
+### Thử chiến lược và Matching
+
+Import [OpenAPI JSON](matching-v3.openapi.json) vào Postman. File mô tả luồng Matching và các API liên quan, chưa bao phủ toàn bộ CRUD. Xem [hợp đồng và thứ tự gọi từ FE](#fe-handoff).
+
+1. `GET {{baseUrl}}/matching/v3/template`: xem vai trò, cấu hình và chiến lược. Moneyball 50/30/20, Cân bằng 30/50/20, Dài hạn 20/30/50, Cần ngay vai trò 20/70/10 (F/S/R).
+2. `GET {{baseUrl}}/players` và `GET {{baseUrl}}/club-requirements`: chọn ID cầu thủ và ID nhu cầu đã tồn tại, thuộc phạm vi tài khoản. `requirementId` khác `clubId` và `playerId`.
+3. `POST {{baseUrl}}/matching/v3/evaluate`: dùng body theo OpenAPI, chọn mùa đã kết thúc, roleIds thuộc nhóm vị trí nhu cầu, strategy và options. `PROTOTYPE` cho phép metrics có nhãn ước tính; `OBSERVED_ONLY` loại các ước tính.
+4. Xem F/S/R, contributions, missing, excluded và warnings. Đổi strategy rồi gửi lại để so đóng góp trọng số với cùng đầu vào.
+5. `POST {{baseUrl}}/matching/v3/search`: cùng nhu cầu, mùa và vai trò; không gửi playerIds/save. Xét cohort import và trả riêng ranked/incomplete/excluded với meta phân trang. Tìm kiếm không tự lưu.
+6. Chỉ gửi `save:true` khi muốn lưu một lần evaluate. COMPLETE mới có `saved:true`/resultId; snapshot giữ nguyên khi sửa nhu cầu rồi tính lại.
+
+### Thử riêng điểm vai trò
+
+Gọi `POST {{baseUrl}}/matching/v3/squad/preview` với body tối thiểu:
+
+```json
+{"playerId":1700,"season":"2025/2026","options":{"dataMode":"PROTOTYPE"}}
+```
+
+ID trên chỉ là ví dụ local của Haaland; máy khác cần tra ID từ API. Xem Q chuyên môn, điểm phút, trần điểm, percentile và tỷ trọng ước tính. API này có thể ghi cache vai trò, không ghép F/R hoặc lưu MatchResult. Xem schema OpenAPI nếu muốn chỉ định roleIds/configId/allowPositionShift.
+
+### Đọc kết quả
+
+- COMPLETE: đủ dữ liệu có trọng số và qua bộ lọc.
+- INCOMPLETE: tổng null, xem missing; không thay null bằng 0.
+- EXCLUDED: xem excluded; vẫn có thể kèm dữ liệu thiếu.
+- 401: phiên hết hạn/sai token; 403: thiếu quyền; 404: ID ngoài phạm vi hoặc URL đã gỡ; 409: cấu hình chưa dùng được/xung đột.
+
+Dữ liệu thực còn thiếu báo giá/lương dự kiến, hợp đồng và xác minh chấn thương. Có thống kê không đồng nghĩa đủ tổng F/S/R. Muốn kiểm chứng công thức toàn luồng bằng fixture tự dọn, chạy test engine; không điền ngẫu nhiên vào hồ sơ thật để làm tổng hiện lên.
+
+### Kiểm thử
+
+Test được chia thành `tests/unit/` (công thức, chuẩn bị dữ liệu), `tests/integration/` (HTTP và ràng buộc DB), `tests/helpers/` (mở/đóng server và gửi request dùng chung). Giữ đủ 19 nhóm npm test; runner đọc danh sách từ package.json, không cần duy trì thêm danh sách tên trùng.
+
+`npm run test:unit` không kết nối PostgreSQL. Với integration, nhóm V3 có API hoặc toàn bộ npm test, dùng database test riêng đã migrate. Bộ test hiện chưa tự ép TEST_DATABASE_URL hay tạo DB tạm; cần đặt DATABASE_URL của tiến trình test đúng database riêng trước khi chạy.
+
+```bash
+npm run test:unit
+npm run test:integration
+npm test
+npm run test:matching-v3:all
+npm run test:matching-v3-engine-api
+```
+
+Các suite chạy tuần tự, tạo fixture TEST riêng và dọn sau test; không chạy các suite API đồng thời vì chúng tạm thay cấu hình active. Test V3 kiểm tra API cũ trả 404, cấu hình cũ bị chặn, không còn fallback ID null, lưu kết quả qua cấu hình V3 active và đọc lịch sử cũ theo owner. Test matching-api kiểm tra UI cũ trả 404 trong khi API dữ liệu và đăng nhập vẫn hoạt động.
+
+### Audit và bàn giao FE
+
+```bash
+npm run matching:v3:audit -- --season 2025/2026
+npm run matching:v3:openapi -- --check
+```
+
+Audit chỉ đọc PostgreSQL, không seed hoặc đổi cache/cấu hình/kết quả; xuất báo cáo local được gitignore. [Độ phủ và công thức](../data.md#v3-stage-4). [OpenAPI để import Postman](matching-v3.openapi.json) và [thứ tự gọi từ FE](#fe-handoff).
+
+Các script đang dùng được chia thành `scripts/data/` và `scripts/matching/`. Công cụ sửa mẫu/chuyển phạm vi và nhóm `verify:*` theo snapshot cũ đã gỡ. Các test prepare/plan trong `npm test` vẫn kiểm tra fill NULL, giữ số 0 và provenance; audit V3 đọc độ phủ hiện tại.
+
+### Kiểm tra bảo vệ admin
+
+Trong database test riêng đã migrate và chưa có tài khoản, chạy `npm run test:admin-protection`. Suite này cũng được gọi đầu tiên trong `npm test`; nó từ chối chạy nếu bảng users đã có dữ liệu, không xóa hoặc hạ quyền tài khoản sẵn có để tạo tình huống kiểm thử.
+
+Test kiểm tra admin cuối cùng, tự xóa/tự hạ quyền, rollback, sửa hồ sơ/quản lý user hợp lệ và quyền cũ sau thay role. Các test đồng thời chờ cả hai HTTP request tới khóa trong transaction rồi mới thả khóa; chỉ một thao tác thành công và vẫn còn một admin. Fixture được dọn sau test.

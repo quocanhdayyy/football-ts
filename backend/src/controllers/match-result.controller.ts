@@ -1,5 +1,5 @@
-import { endpoint, pageQuery, queryId, requireFound, ownerWhere } from "../utils/api-handler";
-import { readId } from "../utils/api-validation";
+import { endpoint, pageQuery, queryId, requireFound, ownerWhere, readId } from "../utils/api";
+
 import { ownerScope } from "../middleware/auth.middleware";
 import * as service from "../services/matching/match-result.service";
 export const list = endpoint(async (req, res) => {

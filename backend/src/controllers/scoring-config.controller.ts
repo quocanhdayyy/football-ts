@@ -1,5 +1,5 @@
-import { endpoint, pageQuery, requireFound } from "../utils/api-handler";
-import { readObject, readId, readInteger, readText, InputError } from "../utils/api-validation";
+import { endpoint, pageQuery, requireFound, readObject, readId, readInteger, readText, InputError } from "../utils/api";
+
 import { currentUser } from "../middleware/auth.middleware";
 import { Prisma } from "../generated/prisma/client";
 import * as service from "../services/matching/scoring-config.service";
@@ -13,10 +13,17 @@ const readJsonObject = (value: unknown, field: string): Prisma.InputJsonObject =
   return value as Prisma.InputJsonObject;
 };
 const readCriteria = (value: unknown): Prisma.InputJsonObject => {
-  const object = readObject(value, ["financial", "squad", "risk"]);
-  for (const pillar of ["financial", "squad", "risk"]) {
-    const group = object[pillar];
-    if (!group || typeof group !== "object" || Array.isArray(group) || !Object.keys(group).length) throw new InputError(`criteriaWeights.${pillar} phải là object trọng số không rỗng.`);
+  const groups = {
+    financial: ["fee", "salary", "contract"],
+    squad: ["role"],
+    risk: ["injury", "resale"],
+  };
+  const object = readObject(value, Object.keys(groups));
+  for (const [pillar, fields] of Object.entries(groups)) {
+    const group = readObject(object[pillar], fields);
+    if (fields.some(field => !Object.hasOwn(group, field))) {
+      throw new InputError(`criteriaWeights.${pillar} cần đủ tiêu chí V3: ${fields.join(", ")}.`);
+    }
     let total = new Prisma.Decimal(0);
     for (const weight of Object.values(group)) {
       if (typeof weight !== "number") throw new InputError("Trọng số tiêu chí con phải là số.");

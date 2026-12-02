@@ -1,4 +1,4 @@
-// Generated from the reviewed workbook; regenerate with scripts/prepare-v3-matrix.py.
+// Generated from the reviewed workbook; regenerate with scripts/matching/prepare-v3-matrix.py.
 export const v3Matrix = {
   "version": "tactical-roles-v3-b70a5cddf2e4",
   "sourceFile": "ma_tran_trong_so_vai_tro_chien_thuat.xlsx",

@@ -1,6 +1,6 @@
 import { prisma } from "../config/prisma";
 import type { Prisma, NotificationType } from "../generated/prisma/client";
-import { ownerWhere } from "../utils/api-handler";
+import { ownerWhere } from "../utils/api";
 export type NotificationInput = { userId: number; playerId?: number | null; type: NotificationType; title: string; content: string; eventKey: string };
 export const listNotifications = (where: Prisma.NotificationWhereInput, skip: number, take: number) => prisma.$transaction([
   prisma.notification.findMany({ where, skip, take, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }), prisma.notification.count({ where }),

@@ -2,7 +2,7 @@ import { currentUser, ownerScope } from "../middleware/auth.middleware";
 import type { Request, Response, NextFunction } from "express";
 import { getRequirements, getRequirementById, createRequirement, updateRequirement, deleteRequirement } from "../services/club-requirement.service";
 import type { CreateRequirementInput, UpdateRequirementInput } from "../services/club-requirement.service";
-import { readObject, readInteger, readId, readText, readMoney, handleCrudError } from "../utils/api-validation";
+import { readObject, readInteger, readId, readText, readMoney, handleCrudError } from "../utils/api";
 
 const parseInput = (body: unknown, partial: boolean): UpdateRequirementInput => {
   const fields = ["clubId", "minAge", "maxAge", "salaryLimit", "position", "priority", "budget"];

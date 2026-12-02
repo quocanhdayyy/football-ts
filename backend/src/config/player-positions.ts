@@ -1,4 +1,4 @@
-import { InputError } from "../utils/api-validation";
+import { InputError } from "../utils/api";
 
 export const playerPositions = ["ST", "LW", "RW", "CDM", "CAM", "CM", "CB", "RB", "LB", "GK"];
 // Broad project roles, not claims that these tactical roles are identical in real football.

@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
 import { DataReliability } from "../generated/prisma/client";
 import { currentUser, ownerScope } from "../middleware/auth.middleware";
-import { endpoint, pageQuery, queryId, readDate, requireFound } from "../utils/api-handler";
-import { InputError, readId, readInteger, readMoney, readObject, readText } from "../utils/api-validation";
+import { endpoint, pageQuery, queryId, readDate, requireFound, InputError, readId, readInteger, readMoney, readObject, readText } from "../utils/api";
+
 import * as service from "../services/matching/matching-data.service";
 
 const context = (req: Request, res: Response) => ({ actorId: currentUser(res).id, ipAddress: req.ip ?? null });

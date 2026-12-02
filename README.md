@@ -4,9 +4,10 @@ Backend quản lý hồ sơ cầu thủ, nhu cầu CLB, shortlist và Matching E
 
 ## Bắt đầu từ đâu?
 
-- [Tài liệu backend và API](backend/docs/README.md): đầu mối cho người làm BE và FE.
-- [Báo cáo Matching V3 đã thống nhất](backend/docs/Matching_Engine_V3.docx) và [công thức đang triển khai](backend/docs/data/README.md#v3-stage-3).
-- [Phạm vi và mức đầy đủ của dữ liệu](backend/docs/data/README.md#overview).
+- [API và hướng dẫn test](backend/docs/api/README.md): xác thực, payload và bàn giao FE.
+- [ERD](backend/docs/erd.md): sơ đồ và ràng buộc database.
+- [Công thức Matching V3 đang triển khai](backend/docs/data.md#v3-stage-3).
+- [Phạm vi và mức đầy đủ của dữ liệu](backend/docs/data.md#overview).
 
 ## Git dùng chung cho BE và FE
 
@@ -25,47 +26,51 @@ Chạy các lệnh trong thư mục `backend`. Cần Node.js tương thích các
 ```sh
 cd backend
 npm ci
-npx prisma generate --config prisma7.config.ts
+npm run prisma:generate
 npx prisma migrate deploy --config prisma7.config.ts
 npm run dev
 ```
 
-Migration tạo cấu trúc bảng, không mang theo dữ liệu PostgreSQL trên máy tác giả. Muốn nhập dữ liệu cầu thủ, đọc [quy trình nhập](backend/docs/data/README.md#overview) trước khi chạy script. Tạo admin bằng `npm run admin:create`.
+Migration tạo cấu trúc bảng, không mang theo dữ liệu PostgreSQL trên máy tác giả. Muốn nhập dữ liệu cầu thủ, đọc [quy trình nhập](backend/docs/data.md#overview) trước khi chạy script. Tạo admin bằng `npm run admin:create`.
 
-API chạy tại `http://localhost:3000/api`. Trang `/login` hiện là công cụ đăng nhập và thử API; giao diện sản phẩm do FE phát triển riêng.
+API mặc định tại `http://localhost:3000/api`. Backend chỉ phục vụ API; UI test `/login` đã gỡ. Thử bằng Postman/curl theo [hướng dẫn](backend/docs/api/README.md#testing); giao diện sản phẩm do FE phát triển riêng. Nếu cổng 3000 đang dùng cho ứng dụng khác, chạy `PORT=3001 npm run dev` và đặt base URL FE là `http://localhost:3001/api`.
 
 ```sh
 npm run build
 npm start
 ```
 
-Build tự xóa bản `dist` cũ trước khi sinh lại. Có thể xóa riêng bản build bằng `npm run clean`.
+Build tự sinh lại Prisma Client theo `prisma/schema.prisma`, xóa bản `dist` cũ rồi biên dịch. Có thể xóa riêng bản build bằng `npm run clean`.
 
 ## Cấu trúc
 
 | Thư mục | Vai trò |
 |---|---|
 | `backend/src/` | API, nghiệp vụ, tính điểm và cấu hình |
+| `backend/src/routes/` | 6 file: index, auth, catalog, scouting, admin và matching-v3; giữ phân quyền riêng cho từng tài nguyên |
 | `backend/src/services/matching/` | Engine F/S/R, công thức, cấu hình, dữ liệu đầu vào và kết quả Matching |
 | `backend/prisma/` | Schema và lịch sử migration cần giữ |
-| `backend/public/` | Trang thử API hiện tại |
-| `backend/scripts/` | Tạo admin, lấy/chuẩn bị/nhập dữ liệu, chuẩn hóa và kiểm tra dữ liệu |
-| `backend/tests/` | Kiểm thử nghiệp vụ, API và quá trình nhập |
-| `backend/docs/` | Tài liệu chia theo API, dữ liệu, test và lịch sử; bắt đầu từ mục lục |
+| `backend/scripts/` | Hai lệnh chung: tạo admin và chạy test |
+| `backend/scripts/data/` | 4 nhóm: transfermarkt/ (hồ sơ), stats/ (thống kê), estimation/ (ước tính), metrics/ (chỉ số V3) |
+| `backend/scripts/matching/` | Cấu hình V3, ma trận, cache vai trò, OpenAPI và kiểm kê |
+| `backend/tests/` | unit/ kiểm tra công thức và chuẩn bị dữ liệu; integration/ kiểm tra API/DB; helpers/ dùng chung |
+| `backend/docs/` | API kèm hướng dẫn test, dữ liệu, ERD, OpenAPI và báo cáo V3 |
 | `backend/data/` | Dữ liệu nguồn/cache/checkpoint và bản sao lưu cục bộ, đã ignore |
 | `frontend/` | Chỗ trống dành cho FE, hiện chưa có mã nguồn |
 
-`node_modules/`, `dist/` và Prisma client sinh trong `src/generated/prisma/` không đưa lên Git. Dữ liệu PostgreSQL nằm ngoài mã nguồn; xóa cache tải về không đồng nghĩa xóa dữ liệu trong PostgreSQL, nhưng có thể làm mất khả năng nhập lại và đối chiếu nguồn. Giữ bản sao lưu trước khi dọn dữ liệu nguồn.
+`node_modules/`, `dist/` và Prisma Client sinh trong `src/generated/prisma/` không đưa lên Git. `generated/prisma/` là đầu ra của generator, không chỉnh hoặc xóa lẻ file bên trong; dùng `npm run prisma:generate` để sinh lại sau khi đổi schema. Các thư mục `models/`, `internal/` và các entry point đều do Prisma quản lý. Dữ liệu PostgreSQL nằm ngoài mã nguồn; xóa cache tải về không đồng nghĩa xóa dữ liệu trong PostgreSQL, nhưng có thể làm mất khả năng nhập lại và đối chiếu nguồn. Giữ bản sao lưu trước khi dọn dữ liệu nguồn.
 
-Trong `src/`, route khai báo đường dẫn API, controller kiểm tra request/quyền truy cập, service xử lý nghiệp vụ. Các phép tính và dịch vụ liên quan Matching đã gom vào `services/matching/`; các service quản lý thực thể còn lại giữ cấu trúc hiện có. Script lấy/nhập dữ liệu nằm trong `scripts/`, không trộn vào luồng request API. Tên lệnh npm được giữ để các hướng dẫn chạy hiện có tiếp tục dùng được.
+Trong `src/`, route khai báo đường dẫn API, controller kiểm tra request/quyền truy cập, service xử lý nghiệp vụ. Matching chỉ còn V3, các module nằm trực tiếp trong `services/matching/`, không còn lớp thư mục `v3/` lồng bên trong. `engine.ts` điều phối; `financial.ts`, `performance.ts`/`squad.service.ts`, `risk.ts` tính F/S/R; `config.ts` quản lý template và kiểm tra cấu hình. Danh sách shortlist và các mục cầu thủ dùng chung `shortlist.controller.ts` và `shortlist.service.ts`. Script lấy/nhập dữ liệu nằm trong bốn nhóm của `scripts/data/`, không trộn vào luồng request API. Các lệnh nhập dữ liệu và Matching V3 giữ tên npm hiện có; công cụ sửa mẫu, đổi phạm vi tám về năm giải, đổi vị trí hàng loạt và `verify:*` theo checkpoint cũ đã gỡ.
 
-Các API Matching V3 được khai báo trong `src/routes/matching-v3.routes.ts`; engine V1 và các form thử cũ đã được gỡ. Tài liệu tra cứu chính đã gom vào ba file: API, dữ liệu và hướng dẫn test, mỗi file có mục lục riêng.
+Chạy `npm run` trong backend để xem các lệnh còn hỗ trợ. `npm run matching:v3:matrix -- /path/to/weights.xlsx` tạo lại registry từ workbook đã duyệt; không cần chạy khi chỉ khởi động API. Các thao tác nhập/ước tính vẫn mặc định dry-run ở những lệnh có `--apply`, không tự ghi DB chỉ vì sắp xếp lại script.
+
+Các API được mount tại `src/routes/index.ts`; Matching chỉ dùng `/api/matching/v3/*`. Các mục shortlist dùng `/api/shortlist-items`, alias cũ `/api/shortlists` đã gỡ. Engine V1 và UI test cũ đã gỡ. Ngoài README này, chỉ giữ ba file Markdown: `backend/docs/api/README.md` (API và test), `backend/docs/data.md` (dữ liệu và công thức) và `backend/docs/erd.md` (database).
 
 
 ## Bàn giao Matching V3
 
 - [Thứ tự kết nối FE và payload](backend/docs/api/README.md#fe-handoff).
 - [OpenAPI JSON để import Postman](backend/docs/api/matching-v3.openapi.json).
-- Trong backend: `npm test` kiểm tra toàn bộ phần mềm, `npm run test:matching-v3:all` chỉ kiểm tra nhóm V3; `npm run matching:v3:audit` kiểm kê dữ liệu local chỉ đọc.
+- Trong backend: `npm run test:unit` chạy nhanh công thức/chuẩn bị dữ liệu, không kết nối PostgreSQL. `npm run test:integration` kiểm tra API/DB; `npm test` chạy đủ 19 nhóm; `npm run test:matching-v3:all` chạy nhóm V3 gồm cả API. Các lệnh có integration cần `DATABASE_URL` trỏ database test riêng đã migrate, chưa tự tạo DB tạm. `npm run matching:v3:audit` kiểm kê dữ liệu local chỉ đọc.
 
-Bốn giai đoạn kỹ thuật V3 đã có; dữ liệu ước tính vẫn được gắn nhãn. Lương/hợp đồng/chấn thương thiếu sẽ làm tổng chưa tính được, không tự thay bằng số giả. [Độ phủ và giới hạn kiểm chứng](backend/docs/data/README.md#v3-stage-4).
+Bốn giai đoạn kỹ thuật V3 đã có; dữ liệu ước tính vẫn được gắn nhãn. Lương/hợp đồng/chấn thương thiếu sẽ làm tổng chưa tính được, không tự thay bằng số giả. [Độ phủ và giới hạn kiểm chứng](backend/docs/data.md#v3-stage-4).

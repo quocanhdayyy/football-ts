@@ -1,14 +1,14 @@
 import { matchingV3OpenApi } from "../docs/matching-v3.openapi";
-import { endpoint } from "../utils/api-handler";
+import { endpoint, readInteger, readText, InputError } from "../utils/api";
 import { currentUser, ownerScope } from "../middleware/auth.middleware";
-import { readInteger, readText, InputError } from "../utils/api-validation";
-import { object, exactKeys, roles as roleCatalog, parseOptions, strategies as strategyCatalog, unitWeights } from "../services/matching/v3/config";
-import { evaluateV3, rankV3 } from "../services/matching/v3/engine";
-import type { MatchingInputV3 } from "../services/matching/v3/engine";
-import { previewSquadV3, rebuildRoleCache } from "../services/matching/v3/squad.service";
-import { ENGINE_VERSION, IMPLEMENTATION_STAGE, SCORING_AVAILABLE, matrixVersion, v3Template, defaultOptions, roles, strategies, policies, inputMetrics } from "../services/matching/v3/config";
 
-// V3 exposes its own versioned scoring contract; legacy Matching routes stay separate.
+import { object, exactKeys, roles as roleCatalog, parseOptions, strategies as strategyCatalog, unitWeights } from "../services/matching/config";
+import { evaluateV3, rankV3 } from "../services/matching/engine";
+import type { MatchingInputV3 } from "../services/matching/engine";
+import { previewSquadV3, rebuildRoleCache } from "../services/matching/squad.service";
+import { ENGINE_VERSION, IMPLEMENTATION_STAGE, SCORING_AVAILABLE, matrixVersion, v3Template, defaultOptions, roles, strategies, policies, inputMetrics } from "../services/matching/config";
+
+// Matching is exposed only through the versioned V3 API.
 export const templateV3 = endpoint(async (_req, res) => {
   res.json({ status: "success", data: {
     engineVersion: ENGINE_VERSION, implementationStage: IMPLEMENTATION_STAGE, scoringAvailable: SCORING_AVAILABLE,

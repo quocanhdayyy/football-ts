@@ -1,4 +1,4 @@
-import { ENGINE_VERSION, IMPLEMENTATION_STAGE, roles, strategies, leagueNames, defaultOptions, matrixVersion } from "../services/matching/v3/config";
+import { ENGINE_VERSION, IMPLEMENTATION_STAGE, roles, strategies, leagueNames, defaultOptions, matrixVersion } from "../services/matching/config";
 
 type Schema = Record<string, unknown>;
 const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
@@ -104,8 +104,8 @@ const paths: Record<string, unknown> = {
   "/matching-inputs/{id}": { parameters: [pathId], patch: operation("updateQuote", "Sửa phí/lương dự kiến theo ID báo giá", envelope(json), { description: quotePolicy, minProperties: 1, ...obj({ estimatedFee: nullableMoney, expectedSalaryPerYear: nullableMoney, feeSource: { ...text, maxLength: 255, nullable: true }, salarySource: { ...text, maxLength: 255, nullable: true } }, [], true) }) },
   "/match-results": { get: { ...operation("history", "Lịch sử; điểm Decimal là chuỗi, snapshot cũ được giữ nguyên", envelope({ type: "array", items: json })), parameters: [...paging, { name: "playerId", in: "query", schema: id }, { name: "requirementId", in: "query", schema: id }] } },
   "/match-results/{id}": { parameters: [pathId], get: operation("historyDetail", "Snapshot của lần tính; xem inputSnapshot.engineVersion", envelope(json)) },
-  "/shortlists": { get: operation("shortlistItems", "Đọc các mục đã lưu trong phạm vi tài khoản", envelope({ type: "array", items: json })), post: operation("addShortlistItem", "Lưu cầu thủ khi người dùng chọn; trùng trong cùng danh sách trả 409", envelope(json), ref("ShortlistInput"), 201) },
-  "/shortlists/{id}": { parameters: [pathId], patch: operation("updateShortlistItem", "Sửa ghi chú/ưu tiên/nhu cầu của mục", envelope(json), obj({ requirementId: { ...id, nullable: true }, note: { ...text, nullable: true, maxLength: 255 }, priority: { type: "integer", minimum: 1 } }, [], true)), delete: { operationId: "removeShortlistItem", summary: "Xóa mục shortlist", responses: { "204": { description: "Đã xóa, không có body" }, ...errors } } },
+  "/shortlist-items": { get: operation("shortlistItems", "Đọc các mục đã lưu trong phạm vi tài khoản", envelope({ type: "array", items: json })), post: operation("addShortlistItem", "Lưu cầu thủ khi người dùng chọn; trùng trong cùng danh sách trả 409", envelope(json), ref("ShortlistInput"), 201) },
+  "/shortlist-items/{id}": { parameters: [pathId], patch: operation("updateShortlistItem", "Sửa ghi chú/ưu tiên/nhu cầu của mục", envelope(json), obj({ requirementId: { ...id, nullable: true }, note: { ...text, nullable: true, maxLength: 255 }, priority: { type: "integer", minimum: 1 } }, [], true)), delete: { operationId: "removeShortlistItem", summary: "Xóa mục shortlist", responses: { "204": { description: "Đã xóa, không có body" }, ...errors } } },
 };
 
 export const matchingV3OpenApi = {

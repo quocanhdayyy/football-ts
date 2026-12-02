@@ -1533,7 +1533,7 @@
         }
       }
     },
-    "/shortlists": {
+    "/shortlist-items": {
       "get": {
         "operationId": "shortlistItems",
         "summary": "Đọc các mục đã lưu trong phạm vi tài khoản",
@@ -1662,7 +1662,7 @@
         }
       }
     },
-    "/shortlists/{id}": {
+    "/shortlist-items/{id}": {
       "parameters": [
         {
           "name": "id",

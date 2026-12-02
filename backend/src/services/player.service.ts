@@ -1,6 +1,6 @@
 import { prisma } from "../config/prisma";
 import { Prisma } from "../generated/prisma/client";
-import { InputError } from "../utils/api-validation";
+import { InputError } from "../utils/api";
 import { writeAudit } from "./audit-log.service";
 import type { AuditContext } from "./audit-log.service";
 import { readPosition } from "../config/player-positions";

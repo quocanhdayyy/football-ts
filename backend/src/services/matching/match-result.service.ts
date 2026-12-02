@@ -1,6 +1,6 @@
 import { prisma } from "../../config/prisma";
 import type { Prisma } from "../../generated/prisma/client";
-import { ownerWhere } from "../../utils/api-handler";
+import { ownerWhere } from "../../utils/api";
 export const listMatchResults = (where: Prisma.MatchResultWhereInput, skip: number, take: number) => prisma.$transaction([
   prisma.matchResult.findMany({ where, skip, take, orderBy: [{ evaluatedAt: "desc" }, { id: "desc" }] }), prisma.matchResult.count({ where }),
 ]);

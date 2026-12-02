@@ -1,8 +1,8 @@
 import { prisma } from "../../config/prisma";
 import { Prisma } from "../../generated/prisma/client";
 import type { DataReliability, PlayerRegistrationStatus } from "../../generated/prisma/client";
-import { ApiError, ownerWhere, requireFound } from "../../utils/api-handler";
-import { InputError } from "../../utils/api-validation";
+import { ApiError, ownerWhere, requireFound, InputError } from "../../utils/api";
+
 import { writeAudit } from "../audit-log.service";
 import type { AuditContext } from "../audit-log.service";
 
