@@ -15,7 +15,10 @@ const hashPassword = async (password: string) => {
   const key = await scryptAsync(password, salt, 64) as Buffer;
   return `scrypt$${salt}$${key.toString("hex")}`;
 };
-export const getUsers = () => prisma.user.findMany({ select: publicFields, orderBy: { id: "asc" } });
+export const getUsers = (where: Prisma.UserWhereInput, skip: number, take: number) => prisma.$transaction([
+  prisma.user.findMany({ where, skip, take, select: publicFields, orderBy: { id: "asc" } }),
+  prisma.user.count({ where }),
+], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 export const getUserById = (id: number) => prisma.user.findUnique({ where: { id }, select: publicFields });
 
 const manageUsers = <T>(actorId: number, operation: (tx: Prisma.TransactionClient) => Promise<T>) =>

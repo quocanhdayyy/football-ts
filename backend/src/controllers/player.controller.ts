@@ -1,10 +1,12 @@
+import { readPosition } from "../config/player-positions";
+import { leagueNames } from "../services/matching/config";
 import type { Request, Response, NextFunction } from "express";
 import { Prisma } from "../generated/prisma/client";
 import {
   getPlayers, getPlayerById, createPlayer, updatePlayer, deletePlayer,
 } from "../services/player.service";
 import type { CreatePlayerInput, UpdatePlayerInput } from "../services/player.service";
-import { InputError } from "../utils/api";
+import { InputError, endpoint, listQuery, queryText, queryEnum, querySeason, queryId } from "../utils/api";
 import { currentUser } from "../middleware/auth.middleware";
 
 const parseId = (value: unknown): number => {
@@ -119,11 +121,22 @@ const handleError = (error: unknown, res: Response, next: NextFunction) => {
   next(error);
 };
 
-export const listPlayers = async (_req: Request, res: Response, next: NextFunction) => {
-  try {
-    res.json({ status: "success", data: await getPlayers() });
-  } catch (error) { handleError(error, res, next); }
-};
+export const listPlayers = endpoint(async (req, res) => {
+  const page = listQuery(req, ["q", "position", "league", "season", "clubId"]);
+  const where: Prisma.PlayerWhereInput = {};
+  const q = queryText(req, "q");
+  if (q) where.name = { contains: q, mode: "insensitive" };
+  if (req.query.position !== undefined) where.position = readPosition(req.query.position);
+  const league = queryEnum(req, "league", leagueNames), season = querySeason(req), clubId = queryId(req, "clubId");
+  // Membership comes from season metrics, never an invented current-club relation.
+  if (league || season) where.stats = { some: {
+    season: season ?? "2025/2026",
+    ...(league ? { metrics: { is: { evidence: { path: ["leagues"], array_contains: [league] } } } } : {}),
+  } };
+  if (clubId !== undefined) where.clubSeasons = { some: { clubId, season: season ?? "2025/2026" } };
+  const [data, total] = await getPlayers(where, page.skip, page.take);
+  res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
+});
 
 export const getPlayerDetail = async (req: Request, res: Response, next: NextFunction) => {
   try {

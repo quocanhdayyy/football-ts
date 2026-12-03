@@ -36,9 +36,14 @@ const withAccuracy = ({ player, metrics, ...stats }: StatsWithPlayer & { metrics
     : null,
 });
 
-export const getPlayerStats = async () =>
-  // Provenance is large; return it only for the requested season-stat detail.
-  (await prisma.playerStats.findMany({ orderBy: { id: "asc" }, include: playerInclude })).map(withAccuracy);
+export const getPlayerStats = async (where: Prisma.PlayerStatsWhereInput, skip: number, take: number) => {
+  // Metrics provenance remains detail-only; page before calculating display fields.
+  const [rows, total] = await prisma.$transaction([
+    prisma.playerStats.findMany({ where, skip, take, orderBy: { id: "asc" }, include: playerInclude }),
+    prisma.playerStats.count({ where }),
+  ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  return [rows.map(withAccuracy), total] as const;
+};
 
 export const getPlayerStatsById = async (id: number) => {
   const stats = await prisma.playerStats.findUnique({ where: { id }, include: detailInclude });

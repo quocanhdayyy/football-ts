@@ -1,4 +1,4 @@
-import { endpoint, pageQuery, queryId, readDate, requireFound, readObject, readId, readInteger, readMoney, readText, InputError } from "../utils/api";
+import { endpoint, listQuery, queryId, readDate, requireFound, readObject, readId, readInteger, readMoney, readText, InputError } from "../utils/api";
 
 import { currentUser } from "../middleware/auth.middleware";
 import { TransferType, DataReliability } from "../generated/prisma/client";
@@ -23,7 +23,7 @@ const parse = (body: unknown, partial: boolean): Partial<service.TransferInput> 
   return data;
 };
 export const list = endpoint(async (req, res) => {
-  const page = pageQuery(req); const playerId = queryId(req, "playerId"); const clubId = queryId(req, "clubId");
+  const page = listQuery(req, ["playerId", "clubId"]); const playerId = queryId(req, "playerId"); const clubId = queryId(req, "clubId");
   const [data, total] = await service.listTransfers({ ...(playerId === undefined ? {} : { playerId }), ...(clubId === undefined ? {} : { OR: [{ fromClubId: clubId }, { toClubId: clubId }] }) }, page.skip, page.take);
   res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
 });

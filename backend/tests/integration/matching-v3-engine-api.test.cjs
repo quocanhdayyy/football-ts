@@ -1,12 +1,13 @@
 const { startTestApi } = require('../helpers/api.cjs');
 const assert=require('node:assert/strict');
+const {Prisma}=require('../../src/generated/prisma/client.ts');
 const {prisma}=require('../../src/config/prisma.ts'),{createUser}=require('../../src/services/user.service.ts');
 const C=require('../../src/services/matching/config.ts'),{metricsInput,metricInputHash}=require('../../src/services/player-metrics-input.ts');
 const {shiftCalendarMonths:shift}=require('../../src/services/matching/dates.ts');
 const {evaluationDay}=require('../../src/services/matching/engine.ts');
 (async()=>{
  const { base, expect: call, close } = await startTestApi();
- const users=[],players=[],configs=[],tag=Date.now(),season='2022/2023',day=evaluationDay(new Date());let club;
+ const users=[],players=[],configs=[],tag=Date.now(),season='2022/2023',day=evaluationDay(new Date());let club,sourceClub;
  const activeBefore=await prisma.scoringConfig.findFirst({where:{isActive:true}});
 
  const near=(a,b)=>assert(Math.abs(a-b)<1e-7,`${a}!=${b}`);
@@ -21,6 +22,7 @@ const {evaluationDay}=require('../../src/services/matching/engine.ts');
   const cfg=structuredClone(template.config);cfg.name='V3 engine fixture '+tag;cfg.parameters.settings.minimumReferencePlayers=1;
   const config=await call(201,'POST','/scoring-configs',cfg,admin);configs.push(config.id);
   club=await prisma.club.create({data:{name:'V3 TEST club',country:'TEST',league:'TEST',foundedYear:2000}});
+  sourceClub=await prisma.club.create({data:{name:'V3 TEST source club',country:'TEST',league:'TEST',foundedYear:2000}});
   const req=await prisma.clubRequirement.create({data:{clubId:club.id,userId:users[1].id,position:'ST',minAge:18,maxAge:30,budget:60,salaryLimit:10,priority:1}});
   for(let i=0;i<4;i++){
    const p=await prisma.player.create({data:{name:`V3 TEST candidate ${i}`,...(i<3?{transfermarktId:1700000000+(tag%1000000)+i}:{}),dateOfBirth:shift(day,-300),nationality:'TEST',position:'ST',height:180,marketValue:20,preferredFoot:'RIGHT'}});players.push(p);
@@ -29,7 +31,7 @@ const {evaluationDay}=require('../../src/services/matching/engine.ts');
    const values=Object.fromEntries(C.inputMetrics.outfield.map(k=>[k,{value:C.percentageMetrics.has(k)?50:1+i,unit:C.percentageMetrics.has(k)?'PERCENT':'PER_90',status:'DERIVED',basis:'TEST',...(C.ratioMetrics.has(k)?{successes:5,attempts:10}:{})}]));
    await prisma.playerStatsMetrics.create({data:{statsId:stats.id,method:'TEST',inputHash:metricInputHash(metricsInput(p,stats,null)),sourceHash:'a'.repeat(64),values,evidence:{leagues:['Premier League']}}});
    await prisma.matchingInput.create({data:{playerId:p.id,requirementId:req.id,userId:users[1].id,estimatedFee:30,expectedSalaryPerYear:5,feeSource:'TEST QUOTE',salarySource:'TEST QUOTE'}});
-   await prisma.contract.create({data:{playerId:p.id,clubId:club.id,startDate:shift(day,-12),endDate:shift(day,36),salaryPerYear:99,status:'ACTIVE'}});
+   await prisma.contract.create({data:{playerId:p.id,clubId:i===2?sourceClub.id:club.id,startDate:shift(day,-12),endDate:shift(day,36),salaryPerYear:99,status:'ACTIVE'}});
    await prisma.playerDataVerification.create({data:{playerId:p.id,injuryCoveredFrom:shift(day,-24),injuryCoveredThrough:day,injuryVerifiedAt:new Date(),injuryVerifiedById:users[0].id,injurySource:'TEST COMPLETE COVERAGE'}});
    await prisma.playerMarketValueHistory.createMany({data:[-24,-18,-12,-6,0].map(m=>({playerId:p.id,valuedAt:shift(day,m),marketValue:20,source:'TEST PRICES',reliability:'OFFICIAL'}))});
   }
@@ -84,7 +86,80 @@ const {evaluationDay}=require('../../src/services/matching/engine.ts');
   const{playerId, ...common}=body;
   const rank=await call(200,'POST','/matching/v3/rank',{...common,playerIds:players.slice(0,3).map(p=>p.id),pageSize:1},a);assert.equal(rank.meta.rankedCount,3);assert.equal(rank.ranked[0].player.id,players[2].id);
   const search=await call(200,'POST','/matching/v3/search',{...common,pageSize:1},a);assert.equal(search.meta.rankedCount,3);near(search.ranked[0].precision.total,rank.ranked[0].precision.total);assert.equal(search.meta.totalCandidates,3);
+  assert.equal(search.ranked[0].player.currentClubId,sourceClub.id,'search includes a player at a different club from the buying club');
   await call(404,'POST','/matching/v3/search',common,b);
+  // Independent group pagination: two COMPLETE, two INCOMPLETE and two EXCLUDED.
+  const extraCandidates = [];
+  const verificationBefore = await prisma.playerDataVerification.findUniqueOrThrow({where:{playerId:players[1].id}});
+  const feeBefore = (await prisma.matchingInput.findUniqueOrThrow({where:{requirementId_playerId:{requirementId:req.id,playerId:players[2].id}}})).estimatedFee;
+  const historyBefore = await prisma.matchResult.count({where:{configId:config.id}});
+  try {
+   const sourceStats = await prisma.playerStats.findUniqueOrThrow({where:{playerId_season:{playerId:players[0].id,season}}});
+   const sourceMetrics = await prisma.playerStatsMetrics.findUniqueOrThrow({where:{statsId:sourceStats.id}});
+   const sourcePrices = await prisma.playerMarketValueHistory.findMany({where:{playerId:players[0].id}});
+   for (let i=0;i<3;i++) {
+    const p=await prisma.player.create({data:{name:`V3 TEST pagination ${i}`,transfermarktId:1700000100+(tag%1000000)+i,dateOfBirth:players[0].dateOfBirth,nationality:'TEST',position:'ST',height:180,marketValue:20,preferredFoot:'RIGHT'}});
+    extraCandidates.push(p);
+    const {id:oldStatsId,playerId:oldPlayerId,...statsData}=sourceStats;
+    const stats=await prisma.playerStats.create({data:{...statsData,playerId:p.id,positionMinutes:statsData.positionMinutes??Prisma.DbNull}});
+    await prisma.playerStatsMetrics.create({data:{statsId:stats.id,method:'TEST',inputHash:metricInputHash(metricsInput(p,stats,null)),sourceHash:'a'.repeat(64),values:sourceMetrics.values,evidence:{leagues:['Premier League']}}});
+    await prisma.matchingInput.create({data:{playerId:p.id,requirementId:req.id,userId:users[1].id,estimatedFee:i===2?61:30,expectedSalaryPerYear:5,feeSource:'TEST',salarySource:'TEST'}});
+    await prisma.contract.create({data:{playerId:p.id,clubId:club.id,startDate:shift(day,-12),endDate:shift(day,36),salaryPerYear:99,status:'ACTIVE'}});
+    if(i!==1) await prisma.playerDataVerification.create({data:{playerId:p.id,injuryCoveredFrom:shift(day,-24),injuryCoveredThrough:day,injuryVerifiedAt:new Date(),injuryVerifiedById:users[0].id,injurySource:'TEST COVERAGE'}});
+    await prisma.playerMarketValueHistory.createMany({data:sourcePrices.map(({id,playerId,...price})=>({...price,playerId:p.id}))});
+   }
+   await prisma.playerDataVerification.delete({where:{playerId:players[1].id}});
+   await prisma.matchingInput.update({where:{requirementId_playerId:{requirementId:req.id,playerId:players[2].id}},data:{estimatedFee:61}});
+   const paginationBody={...common,playerIds:[...players.slice(0,3),...extraCandidates].map(p=>p.id)};
+   const whole=await call(200,'POST','/matching/v3/rank',{...paginationBody,pageSize:100},a);
+   assert.deepEqual([whole.meta.rankedCount,whole.meta.incompleteCount,whole.meta.excludedCount],[2,2,2]);
+   const overrides={ranked:{page:2,pageSize:1},incomplete:{page:1,pageSize:2},excluded:{page:2,pageSize:1}};
+   for(const route of ['rank','search']) {
+    const request=route==='rank'?paginationBody:common;
+    const split=await call(200,'POST',`/matching/v3/${route}`,{...request,pagination:overrides},a);
+    assert.deepEqual(split.ranked,whole.ranked.slice(1));
+    assert.deepEqual(split.incomplete,whole.incomplete);
+    assert.deepEqual(split.excluded,whole.excluded.slice(1));
+    assert.equal(split.ranked[0].rank,2);
+    assert.deepEqual(split.meta.pagination.ranked,{page:2,pageSize:1,total:2,totalPages:2});
+    assert.deepEqual(split.meta.pagination.incomplete,{page:1,pageSize:2,total:2,totalPages:1});
+    const moved=await call(200,'POST',`/matching/v3/${route}`,{...request,pagination:{...overrides,incomplete:{page:2,pageSize:1}}},a);
+    assert.deepEqual(moved.ranked,split.ranked); assert.deepEqual(moved.excluded,split.excluded);
+    assert.deepEqual(moved.incomplete,whole.incomplete.slice(1));
+    const fallback=await call(200,'POST',`/matching/v3/${route}`,{...request,page:2,pageSize:1,pagination:{ranked:{page:1}}},a);
+    assert.deepEqual(fallback.ranked,whole.ranked.slice(0,1));
+    assert.deepEqual(fallback.incomplete,whole.incomplete.slice(1)); assert.deepEqual(fallback.excluded,whole.excluded.slice(1));
+    assert.equal(fallback.meta.page,2); assert.equal(fallback.meta.pagination.ranked.pageSize,1);
+    const sizeOnly=await call(200,'POST',`/matching/v3/${route}`,{...request,page:2,pageSize:1,pagination:{ranked:{pageSize:2}}},a);
+    assert.deepEqual(sizeOnly.meta.pagination.ranked,{page:2,pageSize:2,total:2,totalPages:1}); assert.deepEqual(sizeOnly.ranked,[]);
+    const old=await call(200,'POST',`/matching/v3/${route}`,{...request,page:2,pageSize:1},a);
+    for(const group of ['ranked','incomplete','excluded']) assert.deepEqual(old[group],whole[group].slice(1));
+    const past=await call(200,'POST',`/matching/v3/${route}`,{...request,pagination:{ranked:{page:99}}},a);
+    assert.deepEqual(past.ranked,[]); assert.equal(past.meta.pagination.ranked.total,2);
+    assert.deepEqual(past.incomplete,whole.incomplete); assert.deepEqual(past.excluded,whole.excluded);
+    const capped=await call(200,'POST',`/matching/v3/${route}`,{...request,options:{...common.options,topN:1},pagination:{ranked:{page:2,pageSize:1}}},a);
+    assert.equal(capped.meta.rankedCount,2); assert.equal(capped.meta.pagination.ranked.total,1); assert.equal(capped.meta.rankedPages,1); assert.deepEqual(capped.ranked,[]);
+    for(const pagination of [null,[],1,{unknown:{}},{ranked:null},{ranked:[]},{ranked:{bad:1}},{ranked:{page:0}},{incomplete:{page:-1}},{excluded:{page:1.5}},{ranked:{page:'2'}},{ranked:{pageSize:0}},{incomplete:{pageSize:101}},{excluded:{page:null}},{excluded:{page:2147483647,pageSize:100}}]) {
+     await call(400,'POST',`/matching/v3/${route}`,{...request,pagination},a);
+    }
+    await call(404,'POST',`/matching/v3/${route}`,{...request,pagination:overrides},b);
+   }
+   const empty=await call(200,'POST','/matching/v3/rank',{...common,playerIds:[players[0].id],pagination:{incomplete:{page:2},excluded:{page:3}}},a);
+   assert.deepEqual(empty.incomplete,[]); assert.deepEqual(empty.excluded,[]);
+   assert.deepEqual(empty.meta.pagination.incomplete,{page:2,pageSize:20,total:0,totalPages:0});
+   assert.deepEqual(empty.meta.pagination.excluded,{page:3,pageSize:20,total:0,totalPages:0});
+   await call(400,'POST','/matching/v3/evaluate',{...body,pagination:overrides},a);
+   assert.equal(await prisma.matchResult.count({where:{configId:config.id}}),historyBefore,'rank/search must not save history');
+   console.log('PASS: Independent Matching pages/sizes, field-wise fallback, legacy requests, global ranks, topN totals, empty/out-of-range groups, validation and ownership.');
+  } finally {
+   await prisma.playerDataVerification.upsert({where:{playerId:players[1].id},create:verificationBefore,update:verificationBefore});
+   await prisma.matchingInput.update({where:{requirementId_playerId:{requirementId:req.id,playerId:players[2].id}},data:{estimatedFee:feeBefore}});
+   const ids=extraCandidates.map(p=>p.id);
+   if(ids.length) {
+    for(const model of ['matchingInput','contract','playerDataVerification','playerMarketValueHistory','playerStats']) await prisma[model].deleteMany({where:{playerId:{in:ids}}});
+    await prisma.player.deleteMany({where:{id:{in:ids}}});
+   }
+  }
   const quoteWhere={requirementId_playerId:{requirementId:req.id,playerId:players[2].id}};
   await prisma.matchingInput.update({where:quoteWhere,data:{estimatedFee:72,expectedSalaryPerYear:15}});
   const edge=await call(200,'POST','/matching/v3/evaluate',{...body,options:{...body.options,feeTolerance:.2,wageTolerance:.5}},a);assert(edge.complete);near(edge.criteria.financial.scores.fee,0);near(edge.criteria.financial.scores.salary,0);
@@ -149,7 +224,7 @@ const {evaluationDay}=require('../../src/services/matching/engine.ts');
   if(configs.length)await prisma.scoringConfig.deleteMany({where:{id:{in:configs}}});if(activeBefore)await prisma.scoringConfig.update({where:{id:activeBefore.id},data:{isActive:true}});
   if(uids.length){await prisma.shortlistItem.deleteMany({where:{userId:{in:uids}}});await prisma.shortlist.deleteMany({where:{userId:{in:uids}}});}
   if(ids.length){await prisma.matchingInput.deleteMany({where:{playerId:{in:ids}}});await prisma.contract.deleteMany({where:{playerId:{in:ids}}});await prisma.playerDataVerification.deleteMany({where:{playerId:{in:ids}}});await prisma.playerMarketValueHistory.deleteMany({where:{playerId:{in:ids}}});await prisma.playerStats.deleteMany({where:{playerId:{in:ids}}});await prisma.player.deleteMany({where:{id:{in:ids}}});}
-  if(uids.length){await prisma.clubRequirement.deleteMany({where:{userId:{in:uids}}});await prisma.user.deleteMany({where:{id:{in:uids}}});}if(club)await prisma.club.delete({where:{id:club.id}});
+  if(uids.length){await prisma.clubRequirement.deleteMany({where:{userId:{in:uids}}});await prisma.user.deleteMany({where:{id:{in:uids}}});}if(club)await prisma.club.delete({where:{id:club.id}});if(sourceClub)await prisma.club.delete({where:{id:sourceClub.id}});
   await close();await prisma.$disconnect();
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

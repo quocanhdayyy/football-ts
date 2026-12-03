@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { DataReliability } from "../generated/prisma/client";
 import { currentUser, ownerScope } from "../middleware/auth.middleware";
-import { endpoint, pageQuery, queryId, readDate, requireFound, InputError, readId, readInteger, readMoney, readObject, readText } from "../utils/api";
+import { endpoint, listQuery, queryId, readDate, requireFound, InputError, readId, readInteger, readMoney, readObject, readText } from "../utils/api";
 
 import * as service from "../services/matching/matching-data.service";
 
@@ -27,7 +27,7 @@ const parseValuation = (body: unknown, partial: boolean): Partial<service.Valuat
   return data;
 };
 export const listValuations = endpoint(async (req, res) => {
-  const page = pageQuery(req);
+  const page = listQuery(req, ["playerId"]);
   const [data, total] = await service.listValuations(queryId(req, "playerId"), page.skip, page.take);
   res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
 });
@@ -61,7 +61,7 @@ const parseEstimate = (body: unknown, partial: boolean): Partial<service.Estimat
   return data;
 };
 export const listEstimates = endpoint(async (req, res) => {
-  const page = pageQuery(req);
+  const page = listQuery(req, ["playerId", "requirementId"]);
   const playerId = queryId(req, "playerId"); const requirementId = queryId(req, "requirementId");
   const filters = { ...(playerId === undefined ? {} : { playerId }), ...(requirementId === undefined ? {} : { requirementId }) };
   const [data, total] = await service.listEstimates(filters, ownerScope(res), page.skip, page.take);
@@ -104,7 +104,7 @@ const parseVerification = (body: unknown): service.VerificationInput => {
   return data;
 };
 export const listVerifications = endpoint(async (req, res) => {
-  const page = pageQuery(req);
+  const page = listQuery(req, ["playerId"]);
   const [data, total] = await service.listVerifications(queryId(req, "playerId"), page.skip, page.take);
   res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
 });

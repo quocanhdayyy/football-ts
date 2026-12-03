@@ -90,7 +90,7 @@ API quản lý thực thể.
 
 Tất cả endpoint cần `Authorization: Bearer <accessToken>` từ POST /api/auth/login.
 Response thành công: `{ "status": "success", "data": ... }`.
-Danh sách mới có `meta: { page, pageSize, total }`, page mặc định 1, pageSize mặc định 20/tối đa 100.
+Tất cả GET danh sách có `meta: { page, pageSize, total }`, page mặc định 1, pageSize mặc định 20/tối đa 100. Trang vượt tổng trả data rỗng và giữ meta.total. Query không hỗ trợ trả 400; xem bảng bộ lọc ở phần bàn giao FE.
 401 thiếu/sai token; 403 sai role; 404 không có dữ liệu trong phạm vi được phép;
 400 sai đầu vào; 409 trùng, tham chiếu sai hoặc thao tác xung đột.
 Các example là dữ liệu minh họa, phải dùng ID có thật.
@@ -135,8 +135,7 @@ DELETE /api/shortlist-lists/:id — chỉ xóa khi không còn mục; còn mục
 Scout chỉ truy cập danh sách của mình, Admin truy cập tất cả; POST luôn tạo cho User từ token.
 
 API các mục: /api/shortlist-items có GET danh sách, GET /:id, POST, PATCH /:id, DELETE /:id.
-Alias cũ `/api/shortlists` đã gỡ và trả 404; chỉ dùng `/api/shortlist-items`. Danh sách item toàn cục hiện chưa phân trang;
-frontend ưu tiên GET /api/shortlist-lists/:id/items khi hiển thị theo danh sách.
+Alias cũ `/api/shortlists` đã gỡ và trả 404; chỉ dùng `/api/shortlist-items`. GET danh sách item có phân trang và lọc playerId, requirementId, shortlistId; meta.total luôn được tính trong phạm vi sở hữu. GET /api/shortlist-lists/:id/items cũng có phân trang, sắp theo priority rồi ID.
 
 POST item:
 ```json
@@ -376,7 +375,7 @@ Rank dùng body chung nhưng bỏ `playerId`/`save`, thêm `playerIds:[1700,369]
 
 Response có envelope `{status:"success",data:...}`. Evaluate trả `status` COMPLETE/INCOMPLETE/EXCLUDED, `player` (ID/tên/vị trí/tuổi), điểm F/S/R/tổng, `precision`, `criteria`, `missing`, `excluded`, `prosCons`, `saved`, `resultId`; kèm config/weights/options/reference hash. Thiếu dữ liệu hoặc bị loại vẫn HTTP 200, tổng null, không lưu.
 
-Rank/search trả `ranked`, `incomplete`, `excluded`, `meta`. Xếp hạng toàn bộ rồi mới giới hạn topN và phân trang. Ba danh sách phân trang độc lập cùng page/pageSize; `rankedPages` cho danh sách xếp hạng, `totalPages` cho trang xa nhất của cả ba; `rankedCount` là tổng người đủ điểm trước topN. `meta.totalCandidates` là số ứng viên được xét. Mở chi tiết từng người để giải thích thiếu/loại, không coi null là 0.
+Rank/search trả `ranked`, `incomplete`, `excluded`, `meta`. Xếp hạng toàn bộ rồi mới giới hạn topN và phân trang độc lập bằng `pagination` (xem bên dưới). `meta.rankedCount` là tổng người đủ điểm trước topN; `meta.totalCandidates` là số ứng viên được xét. Mở chi tiết từng người để giải thích thiếu/loại, không coi null là 0.
 
 `save:true` chỉ lưu COMPLETE vào MatchResult + AuditLog; đọc lại qua GET `/api/match-results/:id` theo phân quyền hiện có. Snapshot có `engineVersion`, nguồn, cấu hình và trọng số thực của lần tính. Thay dữ liệu hiện tại không sửa lịch sử cũ. Không tự thêm shortlist. UI test `/login` đã gỡ; gọi API bằng HTTP client hoặc từ FE.
 
@@ -385,7 +384,94 @@ Rank/search trả `ranked`, `incomplete`, `excluded`, `meta`. Xếp hạng toàn
 
 ## Bàn giao FE — giai đoạn 4
 
-Hợp đồng máy đọc: [matching-v3.openapi.json](matching-v3.openapi.json). Import file này vào Postman hoặc công cụ hỗ trợ OpenAPI 3.0; đổi server URL thành backend đang chạy. File bao gồm sáu API chấm điểm/cấu hình V3 và các thao tác đăng nhập, nhu cầu CLB, báo giá, lịch sử, shortlist cần cho luồng FE; **không phải tài liệu mọi CRUD**. Admin chuẩn bị hồ sơ/hợp đồng/y tế theo các mục thực thể ở trên.
+Hợp đồng máy đọc: [matching-v3.openapi.json](matching-v3.openapi.json). File hiện bao phủ **toàn bộ 93 thao tác trên 48 đường dẫn** của BE: health, auth, catalog, tuyển trạch, quản trị và Matching V3. Giữ tên file cũ để không làm hỏng đường dẫn import. Import vào Postman hoặc công cụ hỗ trợ OpenAPI 3.0; đổi server URL thành backend đang chạy.
+
+Request và response có schema riêng: phân biệt Decimal string với number, giá trị null, trường bắt buộc/tùy chọn, body PATCH, response 204 không có body, giới hạn đăng nhập 429 và quyền Admin/Scout. `x-roles` mô tả quyền; `x-ownership` mô tả phạm vi sở hữu. Schema `User` không chứa passwordHash. Các trường evidence/snapshot/JSON lịch sử được giữ mở khi cấu trúc phụ thuộc nguồn hoặc phiên bản; đây là JSON cần kiểm tra trước khi dùng, không phải `any` cho toàn bộ response.
+
+### Sinh type cho FE
+
+Type được sinh từ hợp đồng đã đối chiếu với controller/service; không suy ra response HTTP chỉ từ schema database. Trong `backend`, sau khi đã có `frontend/src/api/`:
+
+```sh
+npm run matching:v3:openapi
+npx openapi-typescript docs/api/matching-v3.openapi.json -o ../frontend/src/api/generated.d.ts
+```
+
+FE import `paths`, `components`, `operations` từ file sinh; `types.ts` chỉ cần re-export và bổ sung kiểu UI. Không chỉnh tay `generated.d.ts`. Lệnh trên chỉ là hướng dẫn, chưa tạo mã FE. Test hợp đồng so sánh danh sách phương thức/đường dẫn với tất cả router thực tế; thêm/bỏ endpoint mà quên cập nhật OpenAPI sẽ làm test thất bại.
+
+### Phân trang và bộ lọc theo đúng API hiện tại
+
+Tất cả **18 GET danh sách** hiện dùng `x-pagination: page`, response `{status:"success",data:[...],meta:{page,pageSize,total}}`. `page` mặc định 1; `pageSize` mặc định 20, tối đa 100. Query ngoài bảng, query lặp, sai kiểu, ID không dương hoặc phân trang vượt giới hạn trả HTTP 400. q rỗng hoặc chỉ khoảng trắng nghĩa là không tìm theo tên. Các bộ lọc kết hợp bằng AND và được áp dụng trước phân trang/count.
+
+| GET danh sách | Bộ lọc ngoài page/pageSize |
+| --- | --- |
+| clubs | q (một phần tên), country, league (khớp đúng, không phân biệt hoa thường) |
+| players | q (một phần tên, không phân biệt hoa thường), position (vị trí chính), league, clubId (CLB đã thi đấu trong mùa), season |
+| player-stats | playerId, season |
+| contracts | playerId, clubId, status=ACTIVE/EXPIRED/TERMINATED |
+| injury-history | playerId |
+| users (Admin) | q (username hoặc email), role=SCOUT/ADMIN |
+| club-requirements | clubId, position |
+| shortlist-items | playerId, requirementId, shortlistId |
+| transfers | playerId, clubId (đi hoặc đến) |
+| market-value-history, player-data-verifications | playerId |
+| matching-inputs, match-results | playerId, requirementId |
+| shortlist-lists, shortlist-lists/:id/items, scoring-configs | Không |
+| notifications | unread=true/false |
+| audit-logs | entityType, entityId, actorId, from, to |
+
+**Thay đổi so với bản trước:** các danh sách cũ không còn trả toàn bộ dữ liệu mặc định. FE dùng meta.total để tính số trang và phải đọc các trang tiếp theo khi cần lấy đủ. Form chọn CLB có thể dùng pageSize=100 rồi lấy tiếp nếu còn trang; không coi trang đầu là toàn bộ danh sách. Khi đổi bộ lọc, FE đưa page về 1. Chưa có FE cũ trong repo cần chuyển đổi.
+
+league ở GET players dùng `metrics.evidence.leagues` của mùa thống kê; **không khẳng định CLB hiện tại**. `clubId` dùng CLB cầu thủ đã thi đấu trong mùa đó theo dữ liệu trận đấu; một cầu thủ chuyển CLB giữa mùa có thể khớp nhiều CLB. Có league hoặc clubId mà bỏ season thì dùng 2025/2026; có season thì lọc đúng mùa. Cầu thủ chưa có bằng chứng giải không xuất hiện khi lọc league; chưa có quan hệ CLB theo mùa không xuất hiện khi lọc clubId. Chỉ nhận Premier League, La Liga, Bundesliga, Serie A, Ligue 1; gửi tên có khoảng trắng phải encode URL. position chấp nhận quy đổi alias như các API ghi. season phải YYYY/YYYY với hai năm liên tiếp; GET thống kê không bắt buộc mùa đã kết thúc, còn Matching có điều kiện đó.
+
+Ví dụ:
+
+```text
+GET /api/players?q=Haaland&position=ST&page=1&pageSize=20
+GET /api/players?league=Premier%20League&season=2025%2F2026&page=1
+GET /api/players?clubId=123&season=2025%2F2026&page=1
+GET /api/player-stats?playerId=1700&season=2025%2F2026
+GET /api/contracts?playerId=1700&status=ACTIVE
+GET /api/injury-history?playerId=1700
+GET /api/shortlist-items?requirementId=42&pageSize=20
+```
+
+ID chỉ minh họa; tra ID trên DB đang chạy. Bộ lọc không đổi quyền truy cập: Scout chỉ thấy/count nhu cầu, shortlist, báo giá, lịch sử của mình; Admin có phạm vi toàn bộ. Không nhận userId làm query để đổi chủ sở hữu. Mọi danh sách có thứ tự ổn định theo ID; các danh sách có thứ tự nghiệp vụ (ngày/priority) giữ ID làm khóa phụ.
+
+### Phân trang độc lập ba tab Matching
+
+POST `/api/matching/v3/search` và `/api/matching/v3/rank` nhận thêm `pagination`. Mỗi nhóm có page/pageSize riêng:
+
+```json
+{
+  "requirementId": 42,
+  "season": "2025/2026",
+  "roleIds": ["POACHER"],
+  "strategy": "BALANCED",
+  "page": 1,
+  "pageSize": 20,
+  "pagination": {
+    "ranked": { "page": 1, "pageSize": 10 },
+    "incomplete": { "page": 2, "pageSize": 20 },
+    "excluded": { "page": 3, "pageSize": 10 }
+  }
+}
+```
+
+Ví dụ trên dành cho search; rank gửi thêm playerIds. `pagination` và từng nhóm đều tùy chọn. Trường page/pageSize nào bỏ qua thì lấy trường tương ứng ở mức chung; mức chung mặc định 1/20. Ví dụ `page:2,pageSize:10,pagination:{ranked:{page:1}}` trả ranked ở trang 1/10 dòng, hai nhóm còn lại ở trang 2/10 dòng. Gửi `{}` là không ghi đè. null, mảng, tên nhóm/trường lạ, số không nguyên, số dạng chuỗi, page < 1, pageSize ngoài 1–100 hoặc offset vượt 2147483647 đều trả 400. Evaluate không nhận pagination.
+
+FE điều khiển pager bằng `meta.pagination.<nhóm>`, mỗi nhóm gồm:
+
+```json
+{ "page": 2, "pageSize": 10, "total": 24, "totalPages": 3 }
+```
+
+`ranked.total` tính sau giới hạn topN, còn `meta.rankedCount` vẫn đếm tất cả người đủ điểm trước topN. Hạng trong ranked là hạng toàn cục, không bắt đầu lại từ 1 ở mỗi trang. Nhóm rỗng có total=0/totalPages=0; trang vượt tổng trả mảng rỗng nhưng giữ tổng. Chấm điểm và sắp xếp chỉ làm một lần cho batch rồi cắt riêng ba nhóm; không thay công thức hay tự lưu lịch sử.
+
+Request cũ chỉ có page/pageSize vẫn hoạt động và trả cùng cách cắt trang cũ. `meta.page/pageSize` giữ giá trị mặc định chung để tương thích; `meta.rankedPages` là số trang ranked, `meta.totalPages` là số trang lớn nhất của ba nhóm theo kích thước hiệu lực. FE mới dùng metadata riêng, không dùng hai trường tổng này để điều khiển cả ba tab.
+
+API không lưu trạng thái tab trong phiên. FE giữ ba trạng thái trang và gửi lại pagination đầy đủ: khi đổi trang incomplete thì giữ nguyên ranked/excluded. Khi thay nhu cầu, vai trò, chiến lược hoặc bộ lọc, FE đặt cả ba page về 1 rồi tìm lại.
+
 
 `GET /api/matching/v3/openapi` cũng trả cùng tài liệu JSON nguyên bản, không có envelope `status/data`, cần Bearer token như các route V3 khác. File không chứa mật khẩu/token. Sinh lại bằng `npm run matching:v3:openapi`; kiểm tra file không bị cũ bằng `npm run matching:v3:openapi -- --check`. Registry vai trò, chiến lược và phiên bản lấy từ mã nguồn; kiểm thử kiểm tra file export khớp route thực.
 
@@ -407,7 +493,7 @@ Các API CRUD dùng envelope `{status:"success",data:...}`. Live Matching trả 
 
 **Không nhầm các ID:** `/players/:id` nhận playerId; `/player-stats/:id` nhận ID thống kê; requirementId là ID nhu cầu, không phải clubId. Ví dụ Haaland playerId 1700, ID thống kê 1621 trong dữ liệu local này; máy khác cần tra theo response, không hardcode ID vào FE.
 
-Khi tạo nhu cầu, gửi đủ clubId/position/minAge/maxAge/budget/salaryLimit/priority. Với V3, bộ lọc tuổi chỉ bật khi gửi thêm options.minimumAge/maximumAge khi gọi Matching; FE có thể chuyển hai giá trị người dùng nhập sang options nếu muốn lọc cứng. Các vai trò phải thuộc nhóm vị trí cần: CB → CB; RB/LB → FULLBACK; CM/CDM → MIDFIELD; CAM → CAM; LW/RW → WING; ST → ST; GK → GK. Lọc menu vai trò từ `template.roles` theo nhóm này.
+Khi tạo nhu cầu, gửi đủ clubId/position/minAge/maxAge/budget/salaryLimit/priority. `clubId` là **CLB cần tuyển**, không phải bộ lọc CLB đang sở hữu cầu thủ. Người dùng nhập ngân sách phí và trần lương của CLB cần tuyển; Matching tìm ứng viên từ mọi CLB có cầu thủ thuộc tập dữ liệu 5 giải của mùa được chọn. Chỉ `options.leagues` mới giới hạn giải đấu của ứng viên. Với V3, bộ lọc tuổi chỉ bật khi gửi thêm options.minimumAge/maximumAge khi gọi Matching; FE có thể chuyển hai giá trị người dùng nhập sang options nếu muốn lọc cứng. Các vai trò phải thuộc nhóm vị trí cần: CB → CB; RB/LB → FULLBACK; CM/CDM → MIDFIELD; CAM → CAM; LW/RW → WING; ST → ST; GK → GK. Lọc menu vai trò từ `template.roles` theo nhóm này.
 
 Báo giá phải biết ít nhất phí hoặc lương dự kiến và **mỗi số tiền phải có nguồn đi kèm**. Ví dụ:
 
@@ -429,7 +515,8 @@ Các con số trên chỉ minh họa payload, không phải dữ liệu thật c
 Ví dụ helper tối thiểu (truyền token từ state phiên của ứng dụng):
 
 ```js
-const API_BASE = "http://localhost:3000/api";
+import { env } from "../config/env";
+const API_BASE = env.apiBase;
 async function api(path, { token, method = "GET", body } = {}) {
   const response = await fetch(API_BASE + path, {
     method,
@@ -450,7 +537,7 @@ async function api(path, { token, method = "GET", body } = {}) {
 }
 ```
 
-Helper này dùng cho API envelope, không dùng cho route OpenAPI trả JSON nguyên bản. 401: xóa phiên trong FE và về đăng nhập; 403: thiếu quyền; 404: ID không tồn tại hoặc ngoài phạm vi; 409: cấu hình/xung đột cần xử lý theo message. INCOMPLETE/EXCLUDED là kết quả nghiệp vụ HTTP 200, không phải lỗi mạng. Lịch sử chỉ giữ khi saved:true. Khi chuyển trang search, dùng page/pageSize trên cùng điều kiện; ba danh sách phân trang độc lập và totalPages có thể lớn hơn rankedPages.
+Helper này dùng cho API envelope, không dùng cho route OpenAPI trả JSON nguyên bản. 401: xóa phiên trong FE và về đăng nhập; 403: thiếu quyền; 404: ID không tồn tại hoặc ngoài phạm vi; 409: cấu hình/xung đột cần xử lý theo message. INCOMPLETE/EXCLUDED là kết quả nghiệp vụ HTTP 200, không phải lỗi mạng. Lịch sử chỉ giữ khi saved:true. Khi chuyển trang search/rank, giữ nguyên điều kiện và gửi pagination của ba tab; đọc meta.pagination riêng cho tab đang xem. Request chỉ dùng page/pageSize vẫn tương thích cách cũ.
 
 Các mã thường gặp: `wageForEligibility`/`financial.salary` = thiếu lương dự kiến; `financial.contract` = thiếu thời hạn hợp đồng hợp lệ; `risk.injuryCoverage24Months` = chưa xác minh đủ lịch sử; `feeAboveTolerance`/`wageAboveTolerance` = vượt dung sai; `positionNotEligible` = không đủ điều kiện chuyển nhóm; `roleScoreBelowMinimum` = điểm vai trò thấp hơn ngưỡng. Mã `squad.<role>.<metric>:<reason>` nêu chỉ số và lý do cụ thể; FE giữ chi tiết/cảnh báo, không thay dữ liệu thiếu bằng 0.
 
@@ -522,7 +609,7 @@ Dữ liệu thực còn thiếu báo giá/lương dự kiến, hợp đồng và
 
 ### Kiểm thử
 
-Test được chia thành `tests/unit/` (công thức, chuẩn bị dữ liệu), `tests/integration/` (HTTP và ràng buộc DB), `tests/helpers/` (mở/đóng server và gửi request dùng chung). Giữ đủ 19 nhóm npm test; runner đọc danh sách từ package.json, không cần duy trì thêm danh sách tên trùng.
+Test được chia thành `tests/unit/` (công thức, chuẩn bị dữ liệu), `tests/integration/` (HTTP và ràng buộc DB), `tests/helpers/` (mở/đóng server và gửi request dùng chung). Có 20 nhóm npm test, gồm test:lists kiểm tra phân trang/bộ lọc/quyền sở hữu; runner đọc danh sách từ package.json, không cần duy trì thêm danh sách tên trùng.
 
 `npm run test:unit` không kết nối PostgreSQL. Với integration, nhóm V3 có API hoặc toàn bộ npm test, dùng database test riêng đã migrate. Bộ test hiện chưa tự ép TEST_DATABASE_URL hay tạo DB tạm; cần đặt DATABASE_URL của tiến trình test đúng database riêng trước khi chạy.
 

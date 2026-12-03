@@ -17,8 +17,11 @@ const checkDates = (start: Date, end: Date) => {
   if (end <= start) throw new ContractInputError("endDate phải sau startDate.");
 };
 
-export const getContracts = () =>
-  prisma.contract.findMany({ orderBy: { id: "asc" } });
+export const getContracts = (where: Prisma.ContractWhereInput, skip: number, take: number) =>
+  prisma.$transaction([
+    prisma.contract.findMany({ where, skip, take, orderBy: { id: "asc" } }),
+    prisma.contract.count({ where }),
+  ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 export const getContractById = (id: number) =>
   prisma.contract.findUnique({ where: { id } });
 export const createContract = (data: CreateContractInput) => {

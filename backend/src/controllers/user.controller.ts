@@ -3,7 +3,7 @@ import { Prisma, UserRole } from "../generated/prisma/client";
 import { getUsers, getUserById, createUser, updateUser, deleteUser } from "../services/user.service";
 import type { CreateUserInput, UpdateUserInput } from "../services/user.service";
 import { currentUser } from "../middleware/auth.middleware";
-import { ApiError } from "../utils/api";
+import { ApiError, endpoint, listQuery, queryText, queryEnum } from "../utils/api";
 
 class UserInputError extends Error {}
 const parseId = (value: unknown) => {
@@ -65,10 +65,16 @@ const handleError = (error: unknown, res: Response, next: NextFunction) => {
   }
   next(error);
 };
-export const listUsers = async (_req: Request, res: Response, next: NextFunction) => {
-  try { res.json({ status: "success", data: await getUsers() }); }
-  catch (error) { handleError(error, res, next); }
-};
+export const listUsers = endpoint(async (req, res) => {
+  const page = listQuery(req, ["q", "role"]);
+  const where: Prisma.UserWhereInput = {};
+  const q = queryText(req, "q"), role = queryEnum(req, "role", Object.values(UserRole));
+  if (q) where.OR = [{ username: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }];
+  if (role !== undefined) where.role = role;
+  const [data, total] = await getUsers(where, page.skip, page.take);
+  res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
+});
+
 export const getUserDetail = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const user = await getUserById(parseId(req.params.id));

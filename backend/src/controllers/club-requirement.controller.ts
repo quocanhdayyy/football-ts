@@ -1,8 +1,10 @@
+import type { Prisma } from "../generated/prisma/client";
+import { readPosition } from "../config/player-positions";
 import { currentUser, ownerScope } from "../middleware/auth.middleware";
 import type { Request, Response, NextFunction } from "express";
 import { getRequirements, getRequirementById, createRequirement, updateRequirement, deleteRequirement } from "../services/club-requirement.service";
 import type { CreateRequirementInput, UpdateRequirementInput } from "../services/club-requirement.service";
-import { readObject, readInteger, readId, readText, readMoney, handleCrudError } from "../utils/api";
+import { readObject, readInteger, readId, readText, readMoney, handleCrudError, endpoint, listQuery, queryId, ownerWhere } from "../utils/api";
 
 const parseInput = (body: unknown, partial: boolean): UpdateRequirementInput => {
   const fields = ["clubId", "minAge", "maxAge", "salaryLimit", "position", "priority", "budget"];
@@ -20,9 +22,16 @@ const parseInput = (body: unknown, partial: boolean): UpdateRequirementInput => 
 const errorHandler = (error: unknown, res: Response, next: NextFunction) => handleCrudError(error, res, next, {
   missing: "Không tìm thấy nhu cầu CLB.", reference: "CLB/người dùng không tồn tại hoặc nhu cầu đang được Shortlist tham chiếu.", duplicate: "Dữ liệu nhu cầu bị trùng.",
 });
-export const listRequirements = async (_req: Request, res: Response, next: NextFunction) => {
-  try { res.json({ status: "success", data: await getRequirements(ownerScope(res)) }); } catch (error) { errorHandler(error,res,next); }
-};
+export const listRequirements = endpoint(async (req, res) => {
+  const page = listQuery(req, ["clubId", "position"]);
+  const where: Prisma.ClubRequirementWhereInput = ownerWhere(ownerScope(res));
+  const clubId = queryId(req, "clubId");
+  if (clubId !== undefined) where.clubId = clubId;
+  if (req.query.position !== undefined) where.position = readPosition(req.query.position);
+  const [data, total] = await getRequirements(where, page.skip, page.take);
+  res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
+});
+
 export const getRequirementDetail = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const item = await getRequirementById(readId(req.params.id), ownerScope(res));

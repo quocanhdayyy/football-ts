@@ -1,3 +1,4 @@
+import { endpoint, listQuery, queryId, queryEnum } from "../utils/api";
 import type { Request, Response, NextFunction } from "express";
 import { Prisma, ContractStatus } from "../generated/prisma/client";
 import {
@@ -84,10 +85,18 @@ const handleError = (error: unknown, res: Response, next: NextFunction) => {
   }
   next(error);
 };
-export const listContracts = async (_req: Request, res: Response, next: NextFunction) => {
-  try { res.json({ status: "success", data: await getContracts() }); }
-  catch (error) { handleError(error, res, next); }
-};
+export const listContracts = endpoint(async (req, res) => {
+  const page = listQuery(req, ["playerId", "clubId", "status"]);
+  const where: Prisma.ContractWhereInput = {};
+  const playerId = queryId(req, "playerId"), clubId = queryId(req, "clubId");
+  const status = queryEnum(req, "status", Object.values(ContractStatus));
+  if (playerId !== undefined) where.playerId = playerId;
+  if (clubId !== undefined) where.clubId = clubId;
+  if (status !== undefined) where.status = status;
+  const [data, total] = await getContracts(where, page.skip, page.take);
+  res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
+});
+
 export const getContractDetail = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const contract = await getContractById(parseId(req.params.id));

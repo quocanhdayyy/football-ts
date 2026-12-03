@@ -8,7 +8,10 @@ export type CreateShortlistInput = {
   userId: number; playerId: number; shortlistId?: number; priority?: number; requirementId?: number | null; note?: string | null;
 };
 export type UpdateShortlistInput = Pick<CreateShortlistInput, "requirementId" | "note" | "priority">;
-export const getShortlists = (userId?: number) => prisma.shortlistItem.findMany({ where: userId === undefined ? {} : { userId }, orderBy: { id: "asc" } });
+export const getShortlists = (where: Prisma.ShortlistItemWhereInput, skip: number, take: number) => prisma.$transaction([
+  prisma.shortlistItem.findMany({ where, skip, take, orderBy: { id: "asc" } }),
+  prisma.shortlistItem.count({ where }),
+], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 export const getShortlistById = (id: number, userId?: number) => prisma.shortlistItem.findUnique({ where: { id, ...(userId === undefined ? {} : { userId }) } });
 // Entries without shortlistId are placed in the owner's default list.
 export const createShortlist = (data: CreateShortlistInput) => prisma.$transaction(async tx => {

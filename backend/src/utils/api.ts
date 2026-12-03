@@ -80,6 +80,31 @@ export const pageQuery = (req: Request) => {
   if (pageSize > 100 || (page - 1) * pageSize > 2147483647) throw new InputError("page/pageSize ngoài phạm vi; pageSize tối đa 100.");
   return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize };
 };
+export const listQuery = (req: Request, filters: readonly string[]) => {
+  const allowed = ["page", "pageSize", ...filters];
+  if (Object.keys(req.query).some(key => !allowed.includes(key))) throw new InputError("Query chứa bộ lọc không được hỗ trợ.");
+  return pageQuery(req);
+};
+export const queryText = (req: Request, key: string, max = 100): string | undefined => {
+  const value = req.query[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.trim().length > max) throw new InputError(`${key} phải là chuỗi tối đa ${max} ký tự.`);
+  return value.trim() || undefined;
+};
+export const queryEnum = <T extends string>(req: Request, key: string, allowed: readonly T[]): T | undefined => {
+  if (req.query[key] === undefined) return undefined;
+  const value = readText(req.query[key], key, 100);
+  if (!allowed.includes(value as T)) throw new InputError(`${key} phải thuộc: ${allowed.join(", ")}.`);
+  return value as T;
+};
+export const querySeason = (req: Request): string | undefined => {
+  if (req.query.season === undefined) return undefined;
+  const value = readText(req.query.season, "season", 20);
+  if (!/^[0-9]{4}\/[0-9]{4}$/.test(value) || Number(value.slice(0, 4)) < 1 || Number(value.slice(5)) !== Number(value.slice(0, 4)) + 1) {
+    throw new InputError("season phải có dạng YYYY/YYYY với hai năm liên tiếp.");
+  }
+  return value;
+};
 export const queryId = (req: Request, key: string): number | undefined =>
   req.query[key] === undefined ? undefined : readId(req.query[key]);
 export const readDate = (value: unknown, field: string) => {
