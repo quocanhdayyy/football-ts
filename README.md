@@ -11,10 +11,10 @@ Backend quản lý hồ sơ cầu thủ, nhu cầu CLB, shortlist và Matching E
 
 ## Git dùng chung cho BE và FE
 
-Gốc Git nằm ở `football-transfer-system/`, chứa cả `backend/` và `frontend/`. Chạy `git status`, `git commit` và `git push` từ thư mục này; vẫn chạy các lệnh npm của backend bên trong `backend/`.
+Gốc Git nằm ở `football-ts/`, chứa cả `backend/` và `frontend/`. Chạy `git status`, `git commit` và `git push` từ thư mục này; vẫn chạy các lệnh npm của backend bên trong `backend/`.
 
 ```sh
-# Trong football-transfer-system:
+# Trong football-ts:
 git status
 git push
 ```
@@ -33,7 +33,7 @@ npm run dev
 
 Migration tạo cấu trúc bảng, không mang theo dữ liệu PostgreSQL trên máy tác giả. Muốn nhập dữ liệu cầu thủ, đọc [quy trình nhập](backend/docs/data.md#overview) trước khi chạy script. Tạo admin bằng `npm run admin:create`.
 
-API mặc định tại `http://localhost:3000/api`. Backend chỉ phục vụ API; UI test `/login` đã gỡ. Thử bằng Postman/curl theo [hướng dẫn](backend/docs/api/README.md#testing); giao diện sản phẩm do FE phát triển riêng. Nếu cổng 3000 đang dùng cho ứng dụng khác, chạy `PORT=3001 npm run dev` và đặt base URL FE là `http://localhost:3001/api`.
+API mặc định tại `http://localhost:3000/api`. `GET /api/health` trả trạng thái API kèm `database: "up" | "down"`; trả 503 khi không kết nối được PostgreSQL. Backend chỉ phục vụ API; UI test `/login` đã gỡ. Thử bằng Postman/curl theo [hướng dẫn](backend/docs/api/README.md#testing); giao diện sản phẩm do FE phát triển riêng. Nếu cổng 3000 đang dùng cho ứng dụng khác, chạy `PORT=3001 npm run dev` và đặt base URL FE là `http://localhost:3001/api`.
 
 ```sh
 npm run build
@@ -41,6 +41,39 @@ npm start
 ```
 
 Build tự sinh lại Prisma Client theo `prisma/schema.prisma`, xóa bản `dist` cũ rồi biên dịch. Có thể xóa riêng bản build bằng `npm run clean`.
+
+## Chạy và build FE để demo
+
+Làm theo mục [Chạy backend](#chạy-backend) ở terminal thứ nhất, thêm dữ liệu demo trước khi khởi động:
+
+```powershell
+cd backend
+npm run admin:create
+npm run demo:seed
+npm run dev
+```
+
+`demo:seed` chỉ dành cho database demo: tạo 16 cầu thủ, 6 CLB, nhu cầu, shortlist và lịch sử giá với nhãn `DEMO_SEED` / `DEMO_SYNTHETIC_FIXTURE_V1`. Đây là dữ liệu tổng hợp để thử luồng API, không phải thống kê thật và không dùng để đánh giá tuyển trạch. Script tự bỏ qua nếu dữ liệu demo đã tồn tại.
+
+Mở terminal thứ hai ở `frontend/`:
+
+```powershell
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+
+Mở URL Vite in ra (mặc định `http://localhost:5173`), đăng nhập bằng tài khoản đã tạo trong backend. `frontend/.env` mặc định gọi `http://localhost:3000/api`; sửa `VITE_API_BASE_URL` nếu backend ở host/cổng khác. Để tạo tài khoản đầu tiên, dùng `npm run admin:create` trong `backend/`.
+
+Build bản demo tĩnh:
+
+```powershell
+cd frontend
+npm run build
+npm run preview
+```
+
+Vite tạo bản build trong `frontend/dist/`; `npm run preview` phục vụ bản build local (mặc định cổng 4173). Build FE chỉ biên dịch giao diện, không cần truy cập database; các luồng đăng nhập, nhu cầu CLB và Matching cần backend cùng dữ liệu đã chuẩn bị.
 
 ## Cấu trúc
 
@@ -50,13 +83,13 @@ Build tự sinh lại Prisma Client theo `prisma/schema.prisma`, xóa bản `dis
 | `backend/src/routes/` | 6 file: index, auth, catalog, scouting, admin và matching-v3; giữ phân quyền riêng cho từng tài nguyên |
 | `backend/src/services/matching/` | Engine F/S/R, công thức, cấu hình, dữ liệu đầu vào và kết quả Matching |
 | `backend/prisma/` | Schema và lịch sử migration cần giữ |
-| `backend/scripts/` | Hai lệnh chung: tạo admin và chạy test |
+| `backend/scripts/` | Lệnh chung: tạo admin, seed dữ liệu demo và chạy test |
 | `backend/scripts/data/` | 4 nhóm: transfermarkt/ (hồ sơ), stats/ (thống kê), estimation/ (ước tính), metrics/ (chỉ số V3) |
 | `backend/scripts/matching/` | Cấu hình V3, ma trận, cache vai trò, OpenAPI và kiểm kê |
 | `backend/tests/` | unit/ kiểm tra công thức và chuẩn bị dữ liệu; integration/ kiểm tra API/DB; helpers/ dùng chung |
 | `backend/docs/` | API kèm hướng dẫn test, dữ liệu, ERD, OpenAPI và báo cáo V3 |
 | `backend/data/` | Dữ liệu nguồn/cache/checkpoint và bản sao lưu cục bộ, đã ignore |
-| `frontend/` | Chỗ trống dành cho FE, hiện chưa có mã nguồn |
+| `frontend/` | Giao diện scouting Vite + React, gọi API qua `VITE_API_BASE_URL` |
 
 `node_modules/`, `dist/` và Prisma Client sinh trong `src/generated/prisma/` không đưa lên Git. `generated/prisma/` là đầu ra của generator, không chỉnh hoặc xóa lẻ file bên trong; dùng `npm run prisma:generate` để sinh lại sau khi đổi schema. Các thư mục `models/`, `internal/` và các entry point đều do Prisma quản lý. Dữ liệu PostgreSQL nằm ngoài mã nguồn; xóa cache tải về không đồng nghĩa xóa dữ liệu trong PostgreSQL, nhưng có thể làm mất khả năng nhập lại và đối chiếu nguồn. Giữ bản sao lưu trước khi dọn dữ liệu nguồn.
 
