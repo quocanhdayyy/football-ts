@@ -20,10 +20,19 @@ const suites = Object.entries(scripts).flatMap(([name, command]) => {
 suites.sort((a, b) => Number(b.name === 'test:admin-protection') - Number(a.name === 'test:admin-protection'));
 if (!suites.length) throw new Error('No test suites match the requested group.');
 
+// npm sets npm_execpath when these suites are started via "npm run". Calling the
+// JS entry point through node avoids the Windows EINVAL thrown when spawning a
+// .cmd shim directly (Node 18.20+/20.12+ security change).
+const npmCli = process.env.npm_execpath;
+const command = npmCli ? process.execPath : 'npm';
+const prefix = npmCli ? [npmCli] : [];
+const shell = !npmCli && process.platform === 'win32';
+
 for (const { name } of suites) {
-  const result = spawnSync('npm', ['run', name], {
+  const result = spawnSync(command, [...prefix, 'run', name], {
     cwd: path.resolve(__dirname, '..'),
     stdio: 'inherit',
+    shell,
   });
   if (result.error) throw result.error;
   if (result.status !== 0) {
