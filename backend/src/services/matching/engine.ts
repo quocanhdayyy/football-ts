@@ -10,6 +10,7 @@ import { loadDataset, resolveConfig, asJson, ROLE_ALGORITHM } from "./squad.serv
 import { eligibility, scoreVector, record } from "./performance";
 import { financial, weighted, verifiedFreeAgent } from "./financial";
 import { risk } from "./risk";
+import { highlights } from "./profile";
 
 export type MatchingInputV3 = { requirementId: number; season: string; roleIds: string[]; options: RunOptions; configId?: number;
   valuationSource?: string; strategy?: keyof typeof strategies; pillarWeights?: Weights };
@@ -33,7 +34,8 @@ async function evaluateBatch(tx: Prisma.TransactionClient, input: MatchingInputV
   // Every dependent relation is loaded once for the whole batch; never call the
   // single-player preview/queries inside discovery's candidate loop.
   const quotes = byPlayer(await tx.matchingInput.findMany({ where: { requirementId: requirement.id, playerId: { in: playerIds } } }));
-  const contracts = grouped(await tx.contract.findMany({ where: { playerId: { in: playerIds }, status: "ACTIVE", startDate: { lte: asOf }, endDate: { gte: asOf } } }));
+  const contracts = grouped(await tx.contract.findMany({ where: { playerId: { in: playerIds }, status: "ACTIVE", startDate: { lte: asOf }, endDate: { gte: asOf } },
+    include: { club: { select: { id: true, name: true, league: true, country: true } } } }));
   const verifications = byPlayer(await tx.playerDataVerification.findMany({ where: { playerId: { in: playerIds } } }));
   const injuries = grouped(await tx.injuryHistory.findMany({ where: { playerId: { in: playerIds }, startDate: { lte: asOf } } }));
   const valuationStart = new Date(shiftCalendarMonths(asOf, -24).getTime() - config.settings.valuationMaxAgeDays * 86400000);
@@ -114,7 +116,14 @@ async function evaluateBatch(tx: Prisma.TransactionClient, input: MatchingInputV
         financialScore: finance.score, squadScore: squad, riskScore: riskResult.score, criteriaScores: asJson(criteria), inputSnapshot: asJson(snapshot), prosCons: { pros, cons, warnings }, evaluatedAt: now } });
       await writeAudit(tx, context, "MatchResult", saved.id, "CREATE", undefined, { id: saved.id, playerId: player.id, engineVersion: ENGINE_VERSION, totalScore: saved.totalScore }); resultId = saved.id;
     }
-    results.push({ player: { id: player.id, name: player.name, position: player.position, age, currentClubId: contract?.clubId ?? null }, complete, status: excluded.length ? "EXCLUDED" : complete ? "COMPLETE" : "INCOMPLETE",
+    const row = candidate?.row, highlightGroup = chosen?.group ?? candidate?.group ?? null;
+    const profile = { height: player.height, preferredFoot: player.preferredFoot, nationality: player.nationality, dateOfBirth: player.dateOfBirth,
+      marketValue: player.marketValue?.toNumber() ?? null, currentClub: contract?.club ?? null, contractEndsOn: contract?.endDate ?? null,
+      seasonStats: row ? { season: row.season, appearances: row.appearances, minutesPlayed: row.minutesPlayed, goals: row.goals, assists: row.assists,
+        yellowCards: row.yellowCards, redCards: row.redCards } : null,
+      highlights: highlights(candidate, highlightGroup && vector ? vector.metricsByGroup[highlightGroup] ?? null : null,
+        chosen?.roleId ?? available[0]?.roleId ?? null) };
+    results.push({ player: { id: player.id, name: player.name, position: player.position, age, currentClubId: contract?.clubId ?? null, ...profile }, complete, status: excluded.length ? "EXCLUDED" : complete ? "COMPLETE" : "INCOMPLETE",
       totalScore: complete ? rounded(total) : null, financialScore: rounded(finance.score), squadScore: rounded(squad), riskScore: rounded(riskResult.score),
       precision: { total: complete ? total : null, financial: finance.score, squad, risk: riskResult.score, fee }, criteria, missing: [...new Set(missing)], excluded,
       prosCons: { pros, cons, warnings }, saved: resultId !== null, resultId });

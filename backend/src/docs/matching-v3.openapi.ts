@@ -39,7 +39,14 @@ const common = {
 const body = (extra: Record<string, Schema>, required: string[]) => ({ ...obj({ ...common, ...extra }, ["requirementId", "season", "roleIds", ...required], true),
   not: { required: ["strategy", "pillarWeights"] }, description: "Không gửi đồng thời strategy và pillarWeights. Bỏ cả hai dùng cấu hình. Không gửi userId. Dữ liệu thiếu trả HTTP 200 với tổng null." });
 const baseResult = {
-  player: obj({ id, name: text, position: text, age: { type: "number", nullable: true }, currentClubId: { ...id, nullable: true, description: "CLB hiện tại theo hợp đồng ACTIVE duy nhất; null nếu tự do, chưa rõ hoặc hợp đồng chồng lấn. Không giới hạn tìm kiếm theo CLB của nhu cầu." } }), complete: { type: "boolean" },
+  player: obj({ id, name: text, position: text, age: { type: "number", nullable: true }, currentClubId: { ...id, nullable: true, description: "CLB hiện tại theo hợp đồng ACTIVE duy nhất; null nếu tự do, chưa rõ hoặc hợp đồng chồng lấn. Không giới hạn tìm kiếm theo CLB của nhu cầu." },
+    height: { type: "integer", nullable: true, description: "Chiều cao (cm)." }, preferredFoot: { ...text, nullable: true }, nationality: { ...text, nullable: true },
+    dateOfBirth: { type: "string", format: "date-time" }, marketValue: { type: "number", nullable: true, description: "Giá trị thị trường trong hồ sơ cầu thủ (EUR)." },
+    currentClub: { ...obj({ id, name: text, league: text, country: text }), nullable: true, description: "CLB của hợp đồng ACTIVE duy nhất; null nếu chưa rõ." },
+    contractEndsOn: { type: "string", format: "date-time", nullable: true },
+    seasonStats: { ...obj({ season: text, appearances: { type: "integer" }, minutesPlayed: { type: "integer" }, goals: { type: "integer" }, assists: { type: "integer" }, yellowCards: { type: "integer" }, redCards: { type: "integer" } }), nullable: true, description: "Thống kê cơ bản của mùa được tính." },
+    highlights: { type: "array", maxItems: 5, description: "Chỉ số đặc trưng: các chỉ số có trọng số của vai trò được chọn (hoặc vai trò tốt nhất), percentile cao trước. percentile null khi cầu thủ không thuộc nhóm vị trí của nhu cầu; estimated=true là giá trị ước tính.",
+      items: obj({ key: text, label: text, unit: { type: "string", enum: ["PER_90", "PERCENT"] }, value: { type: "number" }, percentile: { type: "number", nullable: true }, estimated: { type: "boolean" } }) } }), complete: { type: "boolean" },
   status: { type: "string", enum: ["COMPLETE", "INCOMPLETE", "EXCLUDED"] },
   totalScore: nullableScore, financialScore: nullableScore, squadScore: nullableScore, riskScore: nullableScore,
   precision: obj({ total: nullableScore, financial: nullableScore, squad: nullableScore, risk: nullableScore, fee: { type: "number", nullable: true, minimum: 0 } }),

@@ -7495,6 +7495,141 @@
                 "maximum": 2147483647,
                 "nullable": true,
                 "description": "CLB hiện tại theo hợp đồng ACTIVE duy nhất; null nếu tự do, chưa rõ hoặc hợp đồng chồng lấn. Không giới hạn tìm kiếm theo CLB của nhu cầu."
+              },
+              "height": {
+                "type": "integer",
+                "nullable": true,
+                "description": "Chiều cao (cm)."
+              },
+              "preferredFoot": {
+                "type": "string",
+                "nullable": true
+              },
+              "nationality": {
+                "type": "string",
+                "nullable": true
+              },
+              "dateOfBirth": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "marketValue": {
+                "type": "number",
+                "nullable": true,
+                "description": "Giá trị thị trường trong hồ sơ cầu thủ (EUR)."
+              },
+              "currentClub": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "league": {
+                    "type": "string"
+                  },
+                  "country": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "league",
+                  "country"
+                ],
+                "additionalProperties": true,
+                "nullable": true,
+                "description": "CLB của hợp đồng ACTIVE duy nhất; null nếu chưa rõ."
+              },
+              "contractEndsOn": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "seasonStats": {
+                "type": "object",
+                "properties": {
+                  "season": {
+                    "type": "string"
+                  },
+                  "appearances": {
+                    "type": "integer"
+                  },
+                  "minutesPlayed": {
+                    "type": "integer"
+                  },
+                  "goals": {
+                    "type": "integer"
+                  },
+                  "assists": {
+                    "type": "integer"
+                  },
+                  "yellowCards": {
+                    "type": "integer"
+                  },
+                  "redCards": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "season",
+                  "appearances",
+                  "minutesPlayed",
+                  "goals",
+                  "assists",
+                  "yellowCards",
+                  "redCards"
+                ],
+                "additionalProperties": true,
+                "nullable": true,
+                "description": "Thống kê cơ bản của mùa được tính."
+              },
+              "highlights": {
+                "type": "array",
+                "maxItems": 5,
+                "description": "Chỉ số đặc trưng: các chỉ số có trọng số của vai trò được chọn (hoặc vai trò tốt nhất), percentile cao trước. percentile null khi cầu thủ không thuộc nhóm vị trí của nhu cầu; estimated=true là giá trị ước tính.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "PER_90",
+                        "PERCENT"
+                      ]
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "percentile": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "estimated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "label",
+                    "unit",
+                    "value",
+                    "percentile",
+                    "estimated"
+                  ],
+                  "additionalProperties": true
+                }
               }
             },
             "required": [
@@ -7502,7 +7637,16 @@
               "name",
               "position",
               "age",
-              "currentClubId"
+              "currentClubId",
+              "height",
+              "preferredFoot",
+              "nationality",
+              "dateOfBirth",
+              "marketValue",
+              "currentClub",
+              "contractEndsOn",
+              "seasonStats",
+              "highlights"
             ],
             "additionalProperties": true
           },
@@ -7789,6 +7933,141 @@
                 "maximum": 2147483647,
                 "nullable": true,
                 "description": "CLB hiện tại theo hợp đồng ACTIVE duy nhất; null nếu tự do, chưa rõ hoặc hợp đồng chồng lấn. Không giới hạn tìm kiếm theo CLB của nhu cầu."
+              },
+              "height": {
+                "type": "integer",
+                "nullable": true,
+                "description": "Chiều cao (cm)."
+              },
+              "preferredFoot": {
+                "type": "string",
+                "nullable": true
+              },
+              "nationality": {
+                "type": "string",
+                "nullable": true
+              },
+              "dateOfBirth": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "marketValue": {
+                "type": "number",
+                "nullable": true,
+                "description": "Giá trị thị trường trong hồ sơ cầu thủ (EUR)."
+              },
+              "currentClub": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "league": {
+                    "type": "string"
+                  },
+                  "country": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "league",
+                  "country"
+                ],
+                "additionalProperties": true,
+                "nullable": true,
+                "description": "CLB của hợp đồng ACTIVE duy nhất; null nếu chưa rõ."
+              },
+              "contractEndsOn": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "seasonStats": {
+                "type": "object",
+                "properties": {
+                  "season": {
+                    "type": "string"
+                  },
+                  "appearances": {
+                    "type": "integer"
+                  },
+                  "minutesPlayed": {
+                    "type": "integer"
+                  },
+                  "goals": {
+                    "type": "integer"
+                  },
+                  "assists": {
+                    "type": "integer"
+                  },
+                  "yellowCards": {
+                    "type": "integer"
+                  },
+                  "redCards": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "season",
+                  "appearances",
+                  "minutesPlayed",
+                  "goals",
+                  "assists",
+                  "yellowCards",
+                  "redCards"
+                ],
+                "additionalProperties": true,
+                "nullable": true,
+                "description": "Thống kê cơ bản của mùa được tính."
+              },
+              "highlights": {
+                "type": "array",
+                "maxItems": 5,
+                "description": "Chỉ số đặc trưng: các chỉ số có trọng số của vai trò được chọn (hoặc vai trò tốt nhất), percentile cao trước. percentile null khi cầu thủ không thuộc nhóm vị trí của nhu cầu; estimated=true là giá trị ước tính.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "PER_90",
+                        "PERCENT"
+                      ]
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "percentile": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "estimated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "label",
+                    "unit",
+                    "value",
+                    "percentile",
+                    "estimated"
+                  ],
+                  "additionalProperties": true
+                }
               }
             },
             "required": [
@@ -7796,7 +8075,16 @@
               "name",
               "position",
               "age",
-              "currentClubId"
+              "currentClubId",
+              "height",
+              "preferredFoot",
+              "nationality",
+              "dateOfBirth",
+              "marketValue",
+              "currentClub",
+              "contractEndsOn",
+              "seasonStats",
+              "highlights"
             ],
             "additionalProperties": true
           },
