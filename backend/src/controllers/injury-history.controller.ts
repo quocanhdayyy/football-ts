@@ -1,3 +1,4 @@
+import { endpoint, listQuery, queryId } from "../utils/api";
 import type { Request, Response, NextFunction } from "express";
 import { Prisma } from "../generated/prisma/client";
 import {
@@ -61,10 +62,15 @@ const handleError = (error: unknown, res: Response, next: NextFunction) => {
   }
   next(error);
 };
-export const listInjuries = async (_req: Request, res: Response, next: NextFunction) => {
-  try { res.json({ status: "success", data: await getInjuries() }); }
-  catch (error) { handleError(error, res, next); }
-};
+export const listInjuries = endpoint(async (req, res) => {
+  const page = listQuery(req, ["playerId"]);
+  const where: Prisma.InjuryHistoryWhereInput = {};
+  const playerId = queryId(req, "playerId");
+  if (playerId !== undefined) where.playerId = playerId;
+  const [data, total] = await getInjuries(where, page.skip, page.take);
+  res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
+});
+
 export const getInjuryDetail = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const injury = await getInjuryById(parseId(req.params.id));

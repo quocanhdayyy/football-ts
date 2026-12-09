@@ -4,7 +4,7 @@ import { currentUser, ownerScope } from "../middleware/auth.middleware";
 
 import { object, exactKeys, roles as roleCatalog, parseOptions, strategies as strategyCatalog, unitWeights } from "../services/matching/config";
 import { evaluateV3, rankV3 } from "../services/matching/engine";
-import type { MatchingInputV3 } from "../services/matching/engine";
+import type { MatchingInputV3, MatchingPagination } from "../services/matching/engine";
 import { previewSquadV3, rebuildRoleCache } from "../services/matching/squad.service";
 import { ENGINE_VERSION, IMPLEMENTATION_STAGE, SCORING_AVAILABLE, matrixVersion, v3Template, defaultOptions, roles, strategies, policies, inputMetrics } from "../services/matching/config";
 
@@ -61,18 +61,31 @@ export const matchingEvaluateV3 = endpoint(async (req, res) => {
   res.json({ status: "success", data: await evaluateV3({ ...matchingBody(body), playerId: readInteger(body.playerId, "playerId", 1), save: body.save === true },
     ownerScope(res), { actorId: currentUser(res).id, ipAddress: req.ip ?? null }) });
 });
+const readBatchPage = (value: Record<string, unknown>, defaults: { page: number; pageSize: number }, field = "") => {
+  const page = value.page === undefined ? defaults.page : readInteger(value.page, `${field}page`, 1);
+  const pageSize = value.pageSize === undefined ? defaults.pageSize : readInteger(value.pageSize, `${field}pageSize`, 1);
+  if (pageSize > 100 || (page - 1) * pageSize > 2147483647) throw new InputError(`${field}page/pageSize ngoài phạm vi, pageSize tối đa 100.`);
+  return { page, pageSize };
+};
 const batchV3 = (discover: boolean) => endpoint(async (req, res) => {
-  const body = object(req.body, "body"); exactKeys(body, [...commonKeys, "page", "pageSize", ...(discover ? [] : ["playerIds"])], "body");
+  const body = object(req.body, "body"); exactKeys(body, [...commonKeys, "page", "pageSize", "pagination", ...(discover ? [] : ["playerIds"])], "body");
   let playerIds: number[] | undefined;
   if (!discover) {
     if (!Array.isArray(body.playerIds) || !body.playerIds.length || body.playerIds.length > 100) throw new InputError("playerIds phải chứa từ 1 đến 100 ID.");
     playerIds = body.playerIds.map(v => readInteger(v, "playerIds", 1));
     if (new Set(playerIds).size !== playerIds.length) throw new InputError("playerIds không được trùng.");
   }
-  const page = body.page === undefined ? 1 : readInteger(body.page, "page", 1), pageSize = body.pageSize === undefined ? 20 : readInteger(body.pageSize, "pageSize", 1);
-  if (pageSize > 100 || (page - 1) * pageSize > 2147483647) throw new InputError("page/pageSize ngoài phạm vi, pageSize tối đa 100.");
+  const { page, pageSize } = readBatchPage(body, { page: 1, pageSize: 20 });
+  const requested = body.pagination === undefined ? {} : object(body.pagination, "pagination");
+  const groups = ["ranked", "incomplete", "excluded"] as const;
+  exactKeys(requested, [...groups], "pagination");
+  const pagination = Object.fromEntries(groups.map(group => {
+    const values = requested[group] === undefined ? {} : object(requested[group], `pagination.${group}`);
+    exactKeys(values, ["page", "pageSize"], `pagination.${group}`);
+    return [group, readBatchPage(values, { page, pageSize }, `pagination.${group}.`)];
+  })) as MatchingPagination;
   res.set("Cache-Control", "no-store");
-  res.json({ status: "success", data: await rankV3({ ...matchingBody(body), page, pageSize, ...(playerIds ? { playerIds } : {}) },
+  res.json({ status: "success", data: await rankV3({ ...matchingBody(body), page, pageSize, pagination, ...(playerIds ? { playerIds } : {}) },
     ownerScope(res), { actorId: currentUser(res).id, ipAddress: req.ip ?? null }) });
 });
 export const matchingRankV3 = batchV3(false), matchingSearchV3 = batchV3(true);

@@ -1,9 +1,9 @@
-import { endpoint, pageQuery, queryId, requireFound, ownerWhere, readId } from "../utils/api";
+import { endpoint, listQuery, queryId, requireFound, ownerWhere, readId } from "../utils/api";
 
 import { ownerScope } from "../middleware/auth.middleware";
 import * as service from "../services/matching/match-result.service";
 export const list = endpoint(async (req, res) => {
-  const page = pageQuery(req); const playerId = queryId(req, "playerId"); const requirementId = queryId(req, "requirementId");
+  const page = listQuery(req, ["playerId", "requirementId"]); const playerId = queryId(req, "playerId"); const requirementId = queryId(req, "requirementId");
   const [data, total] = await service.listMatchResults({ ...ownerWhere(ownerScope(res)), ...(playerId === undefined ? {} : { playerId }), ...(requirementId === undefined ? {} : { requirementId }) }, page.skip, page.take);
   res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
 });

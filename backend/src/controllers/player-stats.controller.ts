@@ -1,3 +1,4 @@
+import { endpoint, listQuery, queryId, querySeason } from "../utils/api";
 import type { Request, Response, NextFunction } from "express";
 import { Prisma } from "../generated/prisma/client";
 import {
@@ -71,10 +72,16 @@ const handleError = (error: unknown, res: Response, next: NextFunction) => {
   }
   next(error);
 };
-export const listPlayerStats = async (_req: Request, res: Response, next: NextFunction) => {
-  try { res.json({ status: "success", data: await getPlayerStats() }); }
-  catch (error) { handleError(error, res, next); }
-};
+export const listPlayerStats = endpoint(async (req, res) => {
+  const page = listQuery(req, ["playerId", "season"]);
+  const where: Prisma.PlayerStatsWhereInput = {};
+  const playerId = queryId(req, "playerId"), season = querySeason(req);
+  if (playerId !== undefined) where.playerId = playerId;
+  if (season !== undefined) where.season = season;
+  const [data, total] = await getPlayerStats(where, page.skip, page.take);
+  res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
+});
+
 export const getPlayerStatsDetail = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const stats = await getPlayerStatsById(parseId(req.params.id));

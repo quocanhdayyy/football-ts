@@ -1,10 +1,10 @@
-import { endpoint, pageQuery, queryId, readDate, requireFound, readId, readText, InputError } from "../utils/api";
+import { endpoint, listQuery, queryId, readDate, requireFound, readId, readText, InputError } from "../utils/api";
 
 import { listAuditLogs, findAuditLog } from "../services/audit-log.service";
 import type { Prisma } from "../generated/prisma/client";
 
 export const listLogs = endpoint(async (req, res) => {
-  const page = pageQuery(req);
+  const page = listQuery(req, ["entityType", "entityId", "actorId", "from", "to"]);
   const entityId = queryId(req, "entityId"); const actorId = queryId(req, "actorId");
   const from = req.query.from === undefined ? undefined : readDate(req.query.from, "from");
   const to = req.query.to === undefined ? undefined : readDate(req.query.to, "to");

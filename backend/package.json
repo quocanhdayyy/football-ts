@@ -52,7 +52,8 @@
     "matching:v3:matrix": "python3 scripts/matching/prepare-v3-matrix.py",
     "prisma:generate": "prisma generate --config prisma7.config.ts",
     "test:unit": "npm run prisma:generate && node scripts/test.cjs --unit",
-    "test:integration": "npm run build && npm run matching:v3:openapi -- --check && node scripts/test.cjs --integration"
+    "test:integration": "npm run build && npm run matching:v3:openapi -- --check && node scripts/test.cjs --integration",
+    "test:lists": "tsx tests/integration/list-api.test.cjs"
   },
   "keywords": [],
   "author": "",

@@ -11,7 +11,10 @@ export type UpdateRequirementInput = Partial<Omit<CreateRequirementInput, "userI
 const checkAges = (min: number, max: number) => {
   if (min > max) throw new InputError("minAge không được vượt maxAge.");
 };
-export const getRequirements = (userId?: number) => prisma.clubRequirement.findMany({ where: userId === undefined ? {} : { userId }, orderBy: { id: "asc" } });
+export const getRequirements = (where: Prisma.ClubRequirementWhereInput, skip: number, take: number) => prisma.$transaction([
+  prisma.clubRequirement.findMany({ where, skip, take, orderBy: { id: "asc" } }),
+  prisma.clubRequirement.count({ where }),
+], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 export const getRequirementById = (id: number, userId?: number) => prisma.clubRequirement.findUnique({ where: { id, ...(userId === undefined ? {} : { userId }) } });
 export const createRequirement = (data: CreateRequirementInput) => {
   checkAges(data.minAge, data.maxAge);

@@ -104,7 +104,7 @@ Các API được mount tại `src/routes/index.ts`; Matching chỉ dùng `/api/
 
 - [Thứ tự kết nối FE và payload](backend/docs/api/README.md#fe-handoff).
 - [OpenAPI JSON để import Postman](backend/docs/api/matching-v3.openapi.json).
-- Trong backend: `npm run test:unit` chạy nhanh công thức/chuẩn bị dữ liệu, không kết nối PostgreSQL. `npm run test:integration` kiểm tra API/DB; `npm test` chạy đủ 19 nhóm; `npm run test:matching-v3:all` chạy nhóm V3 gồm cả API. Các lệnh có integration cần `DATABASE_URL` trỏ database test riêng đã migrate, chưa tự tạo DB tạm. `npm run matching:v3:audit` kiểm kê dữ liệu local chỉ đọc.
+- Trong backend: `npm run test:unit` chạy nhanh công thức/chuẩn bị dữ liệu, không kết nối PostgreSQL. `npm run test:integration` kiểm tra API/DB; `npm test` chạy đủ 20 nhóm; `npm run test:matching-v3:all` chạy nhóm V3 gồm cả API. Các lệnh có integration cần `DATABASE_URL` trỏ database test riêng đã migrate, chưa tự tạo DB tạm. `npm run matching:v3:audit` kiểm kê dữ liệu local chỉ đọc.
 
 Bốn giai đoạn kỹ thuật V3 đã có; dữ liệu ước tính vẫn được gắn nhãn. Lương/hợp đồng/chấn thương thiếu sẽ làm tổng chưa tính được, không tự thay bằng số giả. [Độ phủ và giới hạn kiểm chứng](backend/docs/data.md#v3-stage-4).
 

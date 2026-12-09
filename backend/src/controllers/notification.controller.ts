@@ -1,11 +1,11 @@
-import { endpoint, pageQuery, requireFound, ownerWhere, readObject, readId, readInteger, readText, InputError } from "../utils/api";
+import { endpoint, listQuery, requireFound, ownerWhere, readObject, readId, readInteger, readText, InputError } from "../utils/api";
 
 import { ownerScope } from "../middleware/auth.middleware";
 import { NotificationType } from "../generated/prisma/client";
 import * as service from "../services/notification.service";
 
 export const list = endpoint(async (req, res) => {
-  const page = pageQuery(req);
+  const page = listQuery(req, ["unread"]);
   if (req.query.unread !== undefined && !["true", "false"].includes(req.query.unread as string)) throw new InputError("unread phải là true hoặc false.");
   const [data, total] = await service.listNotifications({ ...ownerWhere(ownerScope(res)), ...(req.query.unread === undefined ? {} : { readAt: req.query.unread === "true" ? null : { not: null } }) }, page.skip, page.take);
   res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });

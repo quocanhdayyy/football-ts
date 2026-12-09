@@ -10,6 +10,7 @@ import { loadDataset, resolveConfig, asJson, ROLE_ALGORITHM } from "./squad.serv
 import { eligibility, scoreVector, record } from "./performance";
 import { financial, weighted, verifiedFreeAgent } from "./financial";
 import { risk } from "./risk";
+import { highlights } from "./profile";
 
 export type MatchingInputV3 = { requirementId: number; season: string; roleIds: string[]; options: RunOptions; configId?: number;
   valuationSource?: string; strategy?: keyof typeof strategies; pillarWeights?: Weights };
@@ -33,7 +34,8 @@ async function evaluateBatch(tx: Prisma.TransactionClient, input: MatchingInputV
   // Every dependent relation is loaded once for the whole batch; never call the
   // single-player preview/queries inside discovery's candidate loop.
   const quotes = byPlayer(await tx.matchingInput.findMany({ where: { requirementId: requirement.id, playerId: { in: playerIds } } }));
-  const contracts = grouped(await tx.contract.findMany({ where: { playerId: { in: playerIds }, status: "ACTIVE", startDate: { lte: asOf }, endDate: { gte: asOf } } }));
+  const contracts = grouped(await tx.contract.findMany({ where: { playerId: { in: playerIds }, status: "ACTIVE", startDate: { lte: asOf }, endDate: { gte: asOf } },
+    include: { club: { select: { id: true, name: true, league: true, country: true } } } }));
   const verifications = byPlayer(await tx.playerDataVerification.findMany({ where: { playerId: { in: playerIds } } }));
   const injuries = grouped(await tx.injuryHistory.findMany({ where: { playerId: { in: playerIds }, startDate: { lte: asOf } } }));
   const valuationStart = new Date(shiftCalendarMonths(asOf, -24).getTime() - config.settings.valuationMaxAgeDays * 86400000);
@@ -114,7 +116,14 @@ async function evaluateBatch(tx: Prisma.TransactionClient, input: MatchingInputV
         financialScore: finance.score, squadScore: squad, riskScore: riskResult.score, criteriaScores: asJson(criteria), inputSnapshot: asJson(snapshot), prosCons: { pros, cons, warnings }, evaluatedAt: now } });
       await writeAudit(tx, context, "MatchResult", saved.id, "CREATE", undefined, { id: saved.id, playerId: player.id, engineVersion: ENGINE_VERSION, totalScore: saved.totalScore }); resultId = saved.id;
     }
-    results.push({ player: { id: player.id, name: player.name, position: player.position, age }, complete, status: excluded.length ? "EXCLUDED" : complete ? "COMPLETE" : "INCOMPLETE",
+    const row = candidate?.row, highlightGroup = chosen?.group ?? candidate?.group ?? null;
+    const profile = { height: player.height, preferredFoot: player.preferredFoot, nationality: player.nationality, dateOfBirth: player.dateOfBirth,
+      marketValue: player.marketValue?.toNumber() ?? null, currentClub: contract?.club ?? null, contractEndsOn: contract?.endDate ?? null,
+      seasonStats: row ? { season: row.season, appearances: row.appearances, minutesPlayed: row.minutesPlayed, goals: row.goals, assists: row.assists,
+        yellowCards: row.yellowCards, redCards: row.redCards } : null,
+      highlights: highlights(candidate, highlightGroup && vector ? vector.metricsByGroup[highlightGroup] ?? null : null,
+        chosen?.roleId ?? available[0]?.roleId ?? null) };
+    results.push({ player: { id: player.id, name: player.name, position: player.position, age, currentClubId: contract?.clubId ?? null, ...profile }, complete, status: excluded.length ? "EXCLUDED" : complete ? "COMPLETE" : "INCOMPLETE",
       totalScore: complete ? rounded(total) : null, financialScore: rounded(finance.score), squadScore: rounded(squad), riskScore: rounded(riskResult.score),
       precision: { total: complete ? total : null, financial: finance.score, squad, risk: riskResult.score, fee }, criteria, missing: [...new Set(missing)], excluded,
       prosCons: { pros, cons, warnings }, saved: resultId !== null, resultId });
@@ -126,16 +135,32 @@ async function evaluateBatch(tx: Prisma.TransactionClient, input: MatchingInputV
 export const evaluateV3 = (input: MatchingInputV3 & { playerId: number; save: boolean }, ownerId: number | undefined, context: AuditContext) => prisma.$transaction(async tx => {
   const batch = await evaluateBatch(tx, input, ownerId, context, [input.playerId], input.save); return { ...batch, results: undefined, ...batch.results[0]! };
 }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 60000 });
-export const rankV3 = (input: MatchingInputV3 & { playerIds?: number[]; page: number; pageSize: number }, ownerId: number | undefined, context: AuditContext) => prisma.$transaction(async tx => {
+export type MatchingPagination = Record<"ranked" | "incomplete" | "excluded", { page: number; pageSize: number }>;
+export const rankV3 = (input: MatchingInputV3 & { playerIds?: number[]; page: number; pageSize: number; pagination?: MatchingPagination }, ownerId: number | undefined, context: AuditContext) => prisma.$transaction(async tx => {
   const batch = await evaluateBatch(tx, input, ownerId, context, input.playerIds);
   const ranked = batch.results.filter(r => r.complete).sort((a, b) => b.precision.total! - a.precision.total! || b.precision.squad! - a.precision.squad!
     || (b.precision.financial ?? -1) - (a.precision.financial ?? -1) || a.precision.fee! - b.precision.fee! || a.player.id - b.player.id);
-  const incomplete = batch.results.filter(r => r.status === "INCOMPLETE"), excluded = batch.results.filter(r => r.status === "EXCLUDED"), offset = (input.page - 1) * input.pageSize;
+  const incomplete = batch.results.filter(r => r.status === "INCOMPLETE"), excluded = batch.results.filter(r => r.status === "EXCLUDED");
+  // Score/sort once, apply topN, then page each group independently.
+  const pageInfo = (group: keyof MatchingPagination, total: number) => {
+    const { page, pageSize } = input.pagination?.[group] ?? input;
+    return { page, pageSize, total, totalPages: Math.ceil(total / pageSize) };
+  };
+  const pagination = {
+    ranked: pageInfo("ranked", Math.min(ranked.length, input.options.topN)),
+    incomplete: pageInfo("incomplete", incomplete.length),
+    excluded: pageInfo("excluded", excluded.length),
+  };
+  const slice = <T>(rows: T[], page: { page: number; pageSize: number }) => {
+    const offset = (page.page - 1) * page.pageSize;
+    return rows.slice(offset, offset + page.pageSize);
+  };
+  const rankedOffset = (pagination.ranked.page - 1) * pagination.ranked.pageSize;
   return { ...batch, results: undefined, saved: false,
-    ranked: ranked.slice(0, input.options.topN).slice(offset, offset + input.pageSize).map((r, i) => ({ rank: offset + i + 1, ...r })),
-    incomplete: incomplete.slice(offset, offset + input.pageSize), excluded: excluded.slice(offset, offset + input.pageSize),
+    ranked: slice(ranked.slice(0, input.options.topN), pagination.ranked).map((r, i) => ({ rank: rankedOffset + i + 1, ...r })),
+    incomplete: slice(incomplete, pagination.incomplete), excluded: slice(excluded, pagination.excluded),
     meta: { page: input.page, pageSize: input.pageSize, topN: input.options.topN, totalCandidates: batch.results.length, rankedCount: ranked.length,
-      incompleteCount: incomplete.length, excludedCount: excluded.length,
-      rankedPages: Math.ceil(Math.min(ranked.length, input.options.topN) / input.pageSize),
-      totalPages: Math.ceil(Math.max(Math.min(ranked.length, input.options.topN), incomplete.length, excluded.length) / input.pageSize) } };
+      incompleteCount: incomplete.length, excludedCount: excluded.length, pagination,
+      rankedPages: pagination.ranked.totalPages,
+      totalPages: Math.max(pagination.ranked.totalPages, pagination.incomplete.totalPages, pagination.excluded.totalPages) } };
 }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 120000 });

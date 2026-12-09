@@ -19,8 +19,11 @@ const validatePositions = (primary: string, secondary: string[]) => {
   }
 };
 
-export const getPlayers = () =>
-  prisma.player.findMany({ orderBy: { id: "asc" } });
+export const getPlayers = (where: Prisma.PlayerWhereInput, skip: number, take: number) =>
+  prisma.$transaction([
+    prisma.player.findMany({ where, skip, take, orderBy: { id: "asc" } }),
+    prisma.player.count({ where }),
+  ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 
 export const getPlayerById = (id: number) =>
   prisma.player.findUnique({ where: { id } });

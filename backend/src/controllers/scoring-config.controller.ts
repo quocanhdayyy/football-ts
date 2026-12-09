@@ -1,4 +1,4 @@
-import { endpoint, pageQuery, requireFound, readObject, readId, readInteger, readText, InputError } from "../utils/api";
+import { endpoint, listQuery, requireFound, readObject, readId, readInteger, readText, InputError } from "../utils/api";
 
 import { currentUser } from "../middleware/auth.middleware";
 import { Prisma } from "../generated/prisma/client";
@@ -45,7 +45,7 @@ const parse = (body: unknown, partial: boolean): Partial<service.ConfigInput> =>
   return data;
 };
 export const list = endpoint(async (req, res) => {
-  const page = pageQuery(req); const [data, total] = await service.listConfigs(page.skip, page.take);
+  const page = listQuery(req, []); const [data, total] = await service.listConfigs(page.skip, page.take);
   res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
 });
 export const active = endpoint(async (_req, res) => { res.json({ status: "success", data: requireFound(await service.activeConfig()) }); });

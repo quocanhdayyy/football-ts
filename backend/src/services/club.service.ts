@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma";
+import { Prisma } from "../generated/prisma/client";
 
 export type UpdateClubInput = {
   name?: string;
@@ -11,11 +12,10 @@ export const updateClub = async (id: number, data: UpdateClubInput) => {
   return prisma.club.update({ where: { id }, data });
 };
 
-export const getClubs = async () => {
-  return prisma.club.findMany({
-    orderBy: { id: "asc" },
-  });
-};
+export const getClubs = (where: Prisma.ClubWhereInput, skip: number, take: number) => prisma.$transaction([
+  prisma.club.findMany({ where, skip, take, orderBy: { id: "asc" } }),
+  prisma.club.count({ where }),
+], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 type CreateClubInput = {
   name: string;
   country: string;

@@ -57,6 +57,7 @@ model Club {
   outgoingTransfers Transfer[]        @relation("TransferFromClub")
   incomingTransfers Transfer[]        @relation("TransferToClub")
   requirements      ClubRequirement[]
+  playerSeasons     PlayerClubSeason[]
   contracts         Contract[]
   id                Int               @id @default(autoincrement())
   name              String            @db.VarChar(100)
@@ -79,6 +80,7 @@ model Player {
   shortlists         ShortlistItem[]
   injuries           InjuryHistory[]
   stats              PlayerStats[]
+  clubSeasons       PlayerClubSeason[]
   contracts          Contract[]
   id                 Int                        @id @default(autoincrement())
   name               String                     @db.VarChar(100)
@@ -90,6 +92,20 @@ model Player {
   preferredFoot      String?                    @map("preferred_foot") @db.VarChar(10)
 
   @@map("players")
+}
+
+// Observed club membership in a season, including players who changed clubs.
+// It does not imply a current contract or today's registered club.
+model PlayerClubSeason {
+  playerId Int    @map("player_id")
+  clubId   Int    @map("club_id")
+  season   String @db.VarChar(20)
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  club     Club   @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, clubId, season])
+  @@index([clubId, season])
+  @@map("player_club_seasons")
 }
 
 model ClubRequirement {

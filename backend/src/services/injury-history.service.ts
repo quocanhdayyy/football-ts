@@ -29,8 +29,13 @@ const withDaysMissed = (injury: InjuryHistory) => ({
   // Elapsed calendar days: an injury resolved on its start date has 0 days.
   daysMissed: Math.max(0, Math.floor(((injury.endDate ?? todayUtc()).getTime() - injury.startDate.getTime()) / 86400000)),
 });
-export const getInjuries = async () =>
-  (await prisma.injuryHistory.findMany({ orderBy: { id: "asc" } })).map(withDaysMissed);
+export const getInjuries = async (where: Prisma.InjuryHistoryWhereInput, skip: number, take: number) => {
+  const [rows, total] = await prisma.$transaction([
+    prisma.injuryHistory.findMany({ where, skip, take, orderBy: { id: "asc" } }),
+    prisma.injuryHistory.count({ where }),
+  ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  return [rows.map(withDaysMissed), total] as const;
+};
 export const getInjuryById = async (id: number) => {
   const injury = await prisma.injuryHistory.findUnique({ where: { id } });
   return injury ? withDaysMissed(injury) : null;

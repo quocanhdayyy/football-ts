@@ -73,8 +73,8 @@ async function main() {
   const context = { actorId, ipAddress: null };
   const report = await prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(51943, 2025)`;
-    const counts = { clubsCreated: 0, playersCreated: 0, statsCreated: 0, valuationsCreated: 0 };
-    const skipped = { clubsExisting: 0, playersExisting: 0, statsExisting: 0, valuationsExisting: 0, manualProfiles: [] };
+    const counts = { clubsCreated: 0, playersCreated: 0, statsCreated: 0, clubMembershipsCreated: 0, valuationsCreated: 0 };
+    const skipped = { clubsExisting: 0, playersExisting: 0, statsExisting: 0, clubMembershipsUnknownClub: 0, valuationsExisting: 0, manualProfiles: [] };
     const clubs = await tx.club.findMany({ where: { transfermarktId: { not: null } }, select: { id: true, transfermarktId: true } });
     const clubMap = new Map(clubs.map(row => [row.transfermarktId, row.id]));
     const manualClubs = await tx.club.findMany({ where: { transfermarktId: null }, select: { name: true, country: true } });
@@ -117,6 +117,17 @@ async function main() {
       const created = await tx.playerStats.createManyAndReturn({ data: batch }); counts.statsCreated += created.length;
       await tx.auditLog.createMany({ data: created.map(row => ({ ...context, entityType: 'PlayerStats', entityId: row.id, action: 'CREATE', newValue: json({ ...row, source: SOURCE, scope: '2025/2026; only the five selected domestic leagues; cup games excluded; transfers within these leagues aggregated once per player/season' }) })) });
     }
+    const memberships = bundle.players.flatMap(({ player, provenance }) => {
+      const playerId = playerMap.get(player.transfermarktId);
+      if (!playerId) return [];
+      assert(Array.isArray(provenance.clubsDuringSeason) && provenance.clubsDuringSeason.length > 0);
+      return provenance.clubsDuringSeason.flatMap(sourceId => {
+        const clubId = clubMap.get(Number(sourceId));
+        if (!clubId) { skipped.clubMembershipsUnknownClub++; return []; }
+        return [{ playerId, clubId, season: bundle.season }];
+      });
+    });
+    for (const batch of chunks(memberships)) counts.clubMembershipsCreated += (await tx.playerClubSeason.createMany({ data: batch, skipDuplicates: true })).count;
     const knownValues = await tx.playerMarketValueHistory.findMany({ where: { source: SOURCE, playerId: { in: localIds } }, select: { playerId: true, valuedAt: true, marketValue: true } });
     const valueMap = new Map(knownValues.map(row => [row.playerId + ':' + row.valuedAt.toISOString().slice(0, 10), row.marketValue.toString()]));
     const newValues = [];

@@ -1,6 +1,6 @@
 import type { Request, Response, RequestHandler } from "express";
 import { Prisma } from "../generated/prisma/client";
-import { ApiError, InputError, readText } from "../utils/api";
+import { ApiError, InputError, readText, endpoint, listQuery, queryText } from "../utils/api";
 import * as service from "../services/club.service";
 
 // Preserve the catalog's error responses while sharing validation and handling.
@@ -46,8 +46,15 @@ function foundedYear(value: unknown, editing = false): number | null {
 
 const missing: [number, string] = [404, "Không tìm thấy CLB."];
 
-export const listClubs = clubAction(async (_req, res) => {
-  res.json({ status: "success", data: await service.getClubs() });
+export const listClubs = endpoint(async (req, res) => {
+  const page = listQuery(req, ["q", "country", "league"]);
+  const where: Prisma.ClubWhereInput = {};
+  const q = queryText(req, "q"), country = queryText(req, "country"), league = queryText(req, "league");
+  if (q) where.name = { contains: q, mode: "insensitive" };
+  if (country) where.country = { equals: country, mode: "insensitive" };
+  if (league) where.league = { equals: league, mode: "insensitive" };
+  const [data, total] = await service.getClubs(where, page.skip, page.take);
+  res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
 });
 
 export const getClubDetail = clubAction(async (req, res) => {

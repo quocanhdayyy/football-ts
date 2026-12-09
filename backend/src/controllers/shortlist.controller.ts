@@ -1,4 +1,5 @@
-import { endpoint, pageQuery, requireFound, readText, ApiError, readObject, readInteger, readId, InputError, handleCrudError } from "../utils/api";
+import type { Prisma } from "../generated/prisma/client";
+import { endpoint, listQuery, requireFound, readText, ApiError, readObject, readInteger, readId, InputError, handleCrudError, queryId, ownerWhere } from "../utils/api";
 import { currentUser, ownerScope } from "../middleware/auth.middleware";
 import type { Request, Response, NextFunction } from "express";
 import type { CreateShortlistInput, UpdateShortlistInput } from "../services/shortlist.service";
@@ -23,9 +24,17 @@ const errorHandler = (error: unknown,res: Response,next: NextFunction) => {
   missing: "Không tìm thấy Shortlist.", reference: "Người dùng/cầu thủ/nhu cầu không tồn tại hoặc nhu cầu không thuộc người dùng này.", duplicate: "Cầu thủ đã được lưu trong Shortlist này.",
 });
 };
-export const listShortlists = async (_req: Request,res: Response,next: NextFunction) => {
-  try { res.json({ status:"success",data:await service.getShortlists(ownerScope(res)) }); } catch(error) { errorHandler(error,res,next); }
-};
+export const listShortlists = endpoint(async (req, res) => {
+  const page = listQuery(req, ["playerId", "requirementId", "shortlistId"]);
+  const where: Prisma.ShortlistItemWhereInput = ownerWhere(ownerScope(res));
+  for (const key of ["playerId", "requirementId", "shortlistId"] as const) {
+    const value = queryId(req, key);
+    if (value !== undefined) where[key] = value;
+  }
+  const [data, total] = await service.getShortlists(where, page.skip, page.take);
+  res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
+});
+
 export const getShortlistDetail = async (req: Request,res: Response,next: NextFunction) => {
   try {
     const item=await service.getShortlistById(readId(req.params.id), ownerScope(res));
@@ -52,12 +61,12 @@ export const removeShortlist = async (req: Request,res: Response,next: NextFunct
 
 // Shortlist containers, including their paginated items.
 export const listShortlistLists = endpoint(async (req, res) => {
-  const page = pageQuery(req); const [data, total] = await service.listLists(ownerScope(res), page.skip, page.take);
+  const page = listQuery(req, []); const [data, total] = await service.listLists(ownerScope(res), page.skip, page.take);
   res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
 });
 export const getShortlistList = endpoint(async (req, res) => { res.json({ status: "success", data: requireFound(await service.findList(readId(req.params.id), ownerScope(res))) }); });
 export const getShortlistListItems = endpoint(async (req, res) => {
-  const page = pageQuery(req); const [data, total] = await service.listItems(readId(req.params.id), ownerScope(res), page.skip, page.take);
+  const page = listQuery(req, []); const [data, total] = await service.listItems(readId(req.params.id), ownerScope(res), page.skip, page.take);
   res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
 });
 export const addShortlistList = endpoint(async (req, res) => {
