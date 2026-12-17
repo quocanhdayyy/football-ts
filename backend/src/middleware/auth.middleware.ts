@@ -45,16 +45,21 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
   } catch (error) { next(error); }
 };
 
-// A bounded, per-process limit for the local backend. Never record credentials.
-const attempts = new Map<string, { count: number; expiresAt: number }>();
-export const limitLoginAttempts = (req: Request, res: Response, next: NextFunction) => {
-  const now = Date.now();
-  for (const [key, value] of attempts) if (value.expiresAt <= now) attempts.delete(key);
-  const key = req.ip ?? "unknown";
-  const entry = attempts.get(key) ?? { count: 0, expiresAt: now + 15 * 60 * 1000 };
-  if (entry.count >= 20 || (!attempts.has(key) && attempts.size >= 10000)) {
-    res.set("Retry-After", String(Math.max(1, Math.ceil((entry.expiresAt - now) / 1000))));
-    res.status(429).json({ status: "error", message: "Quá nhiều lần đăng nhập. Hãy thử lại sau." }); return;
-  }
-  entry.count += 1; attempts.set(key, entry); next();
+// Bounded, per-process limits for the local backend. Never record credentials.
+const rateLimit = (max: number, windowMs: number, message: string) => {
+  const attempts = new Map<string, { count: number; expiresAt: number }>();
+  return (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    for (const [key, value] of attempts) if (value.expiresAt <= now) attempts.delete(key);
+    const key = req.ip ?? "unknown";
+    const entry = attempts.get(key) ?? { count: 0, expiresAt: now + windowMs };
+    if (entry.count >= max || (!attempts.has(key) && attempts.size >= 10000)) {
+      res.set("Retry-After", String(Math.max(1, Math.ceil((entry.expiresAt - now) / 1000))));
+      res.status(429).json({ status: "error", message }); return;
+    }
+    entry.count += 1; attempts.set(key, entry); next();
+  };
 };
+export const limitLoginAttempts = rateLimit(20, 15 * 60 * 1000, "Quá nhiều lần đăng nhập. Hãy thử lại sau.");
+// Counted separately from login so sign-ups cannot exhaust or bypass the login budget.
+export const limitRegisterAttempts = rateLimit(10, 60 * 60 * 1000, "Quá nhiều lần đăng ký. Hãy thử lại sau.");

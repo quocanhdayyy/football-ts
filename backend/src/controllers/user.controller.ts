@@ -12,7 +12,7 @@ const parseId = (value: unknown) => {
   if (!Number.isInteger(id) || id < 1 || id > 2147483647) throw new UserInputError("ID không hợp lệ.");
   return id;
 };
-const parseInput = (body: unknown, partial: boolean): UpdateUserInput => {
+export const parseInput = (body: unknown, partial: boolean): UpdateUserInput => {
   if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).length) {
     throw new UserInputError("Body phải là đối tượng JSON không rỗng.");
   }
@@ -50,7 +50,7 @@ const parseInput = (body: unknown, partial: boolean): UpdateUserInput => {
   }
   return data;
 };
-const handleError = (error: unknown, res: Response, next: NextFunction) => {
+export const handleError = (error: unknown, res: Response, next: NextFunction) => {
   if (error instanceof ApiError) { res.status(error.status).json({ status: "error", message: error.message }); return; }
   if (error instanceof UserInputError) { res.status(400).json({ status: "error", message: error.message }); return; }
   if (error instanceof Prisma.PrismaClientKnownRequestError) {

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { prisma } from "../config/prisma";
+import { createUser } from "./user.service";
 
 const scryptAsync = promisify(scrypt);
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -16,17 +17,28 @@ const verifyPassword = async (password: string, hash: string | undefined): Promi
   return timingSafeEqual(derived, expected) && Boolean(valid);
 };
 
-export const login = async (email: string, password: string) => {
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!await verifyPassword(password, user?.passwordHash) || !user) return null;
+const issueSession = async (user: { id: number; passwordHash: string }) => {
   const accessToken = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + sessionLifetime);
   await prisma.authSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
   await prisma.authSession.create({ data: {
     tokenHash: sha256(accessToken), credentialHash: sha256(user.passwordHash), userId: user.id, expiresAt,
   } });
+  return { accessToken, tokenType: "Bearer", expiresAt };
+};
+
+export const login = async (email: string, password: string) => {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!await verifyPassword(password, user?.passwordHash) || !user) return null;
   const { passwordHash: _passwordHash, ...publicUser } = user;
-  return { accessToken, tokenType: "Bearer", expiresAt, user: publicUser };
+  return { ...await issueSession(user), user: publicUser };
+};
+
+// Public sign-up always creates a SCOUT; only admins grant ADMIN via /api/users.
+export const register = async (input: { username: string; email: string; password: string }) => {
+  const created = await createUser({ ...input, role: "SCOUT" });
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: created.id } });
+  return { ...await issueSession(user), user: created };
 };
 
 export const getAuthenticatedUser = async (token: string) => {

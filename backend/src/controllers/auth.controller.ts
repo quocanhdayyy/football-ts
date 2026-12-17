@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { login, logout } from "../services/auth.service";
+import { login, logout, register } from "../services/auth.service";
+import { parseInput, handleError } from "./user.controller";
 
 export const loginUser = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -21,6 +22,18 @@ export const loginUser = async (req: Request, res: Response, next: NextFunction)
     }
     res.json({ status: "success", data: session });
   } catch (error) { next(error); }
+};
+export const registerUser = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    const body: unknown = req.body;
+    if (body && typeof body === "object" && !Array.isArray(body) &&
+      Object.keys(body).some(key => !["username", "email", "password"].includes(key))) {
+      res.status(400).json({ status: "error", message: "Chỉ gửi username, email và password; không tự chọn role." }); return;
+    }
+    const { username, email, password } = parseInput(body, false);
+    res.status(201).json({ status: "success", data: await register({ username: username!, email: email!, password: password! }) });
+  } catch (error) { handleError(error, res, next); }
 };
 export const getCurrentUser = (_req: Request, res: Response) => {
   res.set("Cache-Control", "no-store");

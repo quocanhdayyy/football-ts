@@ -53,7 +53,8 @@
     "prisma:generate": "prisma generate --config prisma7.config.ts",
     "test:unit": "npm run prisma:generate && node scripts/test.cjs --unit",
     "test:integration": "npm run build && npm run matching:v3:openapi -- --check && node scripts/test.cjs --integration",
-    "test:lists": "tsx tests/integration/list-api.test.cjs"
+    "test:lists": "tsx tests/integration/list-api.test.cjs",
+    "test:register": "tsx tests/integration/register.test.cjs"
   },
   "keywords": [],
   "author": "",

@@ -1,11 +1,11 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const C=require('../../src/services/matching/config.ts'),{matchingV3OpenApi:spec}=require('../../src/docs/matching-v3.openapi.ts');
 const F=require('../../src/services/matching/financial.ts'),R=require('../../src/services/matching/risk.ts');
-test('portable OpenAPI stays in sync;local references resolve;all operations secured except login/health',()=>{
+test('portable OpenAPI stays in sync;local references resolve;all operations secured except login/register/health',()=>{
  assert.deepEqual(JSON.parse(fs.readFileSync(require.resolve('../../docs/api/matching-v3.openapi.json'),'utf8')),spec);
  const walk=v=>{if(!v||typeof v!=='object')return;if(Array.isArray(v.required))assert(v.required.length>0,'OpenAPI3.0 required arrays must not be empty');if(v.$ref){assert(v.$ref.startsWith('#/'));let at=spec;for(const key of v.$ref.slice(2).split('/'))at=at[key];assert(at,'unresolved '+v.$ref);}for(const x of Object.values(v))walk(x)};walk(spec);
  assert.equal(spec.security[0].bearerAuth.length,0);assert.deepEqual(spec.paths['/auth/login'].post.security,[]);
- const operations=new Set();for(const[path,entry]of Object.entries(spec.paths))for(const[method,op]of Object.entries(entry)){if(!['get','post','patch','delete'].includes(method))continue;assert(!operations.has(op.operationId));operations.add(op.operationId);if(!['/auth/login','/health'].includes(path))assert.equal(op.security,undefined);else assert.deepEqual(op.security,[]);}
+ const operations=new Set();for(const[path,entry]of Object.entries(spec.paths))for(const[method,op]of Object.entries(entry)){if(!['get','post','patch','delete'].includes(method))continue;assert(!operations.has(op.operationId));operations.add(op.operationId);if(!['/auth/login','/auth/register','/health'].includes(path))assert.equal(op.security,undefined);else assert.deepEqual(op.security,[]);}
  assert.equal(spec.components.schemas.Evaluation.properties.implementationStage.enum[0],C.IMPLEMENTATION_STAGE);
  assert.deepEqual(spec.components.schemas.EvaluateRequest.properties.roleIds.items.enum,C.roles.map(r=>r.id));
  assert.deepEqual(spec.components.schemas.Options.default,C.defaultOptions);
@@ -81,5 +81,7 @@ test('OpenAPI covers every implemented router operation and declares pagination/
  assert.deepEqual(spec.paths['/users'].get['x-roles'],['ADMIN']);
  assert.deepEqual(spec.paths['/scoring-configs/active'].get['x-roles'],['SCOUT','ADMIN']);
  assert(spec.paths['/auth/login'].post.responses['429'].headers['Retry-After']);
+ assert(spec.paths['/auth/register'].post.responses['429'].headers['Retry-After']);
+ assert.equal(spec.paths['/auth/register'].post.requestBody.content['application/json'].schema.properties.role,undefined);
  console.log(`Verified ${implemented.size} operations against the actual route files.`);
 });

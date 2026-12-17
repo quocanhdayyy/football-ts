@@ -15,7 +15,9 @@ Xác thực và phân quyền.
 Đăng nhập bằng `POST /api/auth/login` với `{ "email": "...", "password": "..." }`.
 Gửi `Authorization: Bearer <accessToken>` cho mọi API dữ liệu. Token có hiệu lực 8 giờ.
 `GET /api/auth/me` trả tài khoản; `POST /api/auth/logout` hủy token.
-`GET /api/health` và đăng nhập không cần token. Chưa có đăng ký công khai.
+`GET /api/health`, đăng nhập và đăng ký không cần token.
+
+Đăng ký công khai bằng `POST /api/auth/register` với `{ "username": "...", "email": "...", "password": "..." }`: username 3–50 ký tự (chữ không dấu, số, `_`, lưu chữ thường), email ≤ 100 ký tự, mật khẩu 8–128 ký tự. Tài khoản mới **luôn là SCOUT**; gửi thêm `role` hoặc trường lạ trả 400. Thành công trả 201 cùng phiên giống đăng nhập (`accessToken`, `expiresAt`, `user`) nên FE không cần gọi login lại. Trùng username/email trả 409. Giới hạn 10 lần/giờ/IP, đếm riêng với đăng nhập; vượt trả 429 kèm `Retry-After`. Quyền ADMIN chỉ do Admin cấp qua `/api/users`.
 
 | Nhóm API | SCOUT | ADMIN |
 | --- | --- | --- |
@@ -384,7 +386,7 @@ Rank/search trả `ranked`, `incomplete`, `excluded`, `meta`. Xếp hạng toàn
 
 ## Bàn giao FE — giai đoạn 4
 
-Hợp đồng máy đọc: [matching-v3.openapi.json](matching-v3.openapi.json). File hiện bao phủ **toàn bộ 93 thao tác trên 48 đường dẫn** của BE: health, auth, catalog, tuyển trạch, quản trị và Matching V3. Giữ tên file cũ để không làm hỏng đường dẫn import. Import vào Postman hoặc công cụ hỗ trợ OpenAPI 3.0; đổi server URL thành backend đang chạy.
+Hợp đồng máy đọc: [matching-v3.openapi.json](matching-v3.openapi.json). File hiện bao phủ **toàn bộ 94 thao tác trên 49 đường dẫn** của BE: health, auth, catalog, tuyển trạch, quản trị và Matching V3. Giữ tên file cũ để không làm hỏng đường dẫn import. Import vào Postman hoặc công cụ hỗ trợ OpenAPI 3.0; đổi server URL thành backend đang chạy.
 
 Request và response có schema riêng: phân biệt Decimal string với number, giá trị null, trường bắt buộc/tùy chọn, body PATCH, response 204 không có body, giới hạn đăng nhập 429 và quyền Admin/Scout. `x-roles` mô tả quyền; `x-ownership` mô tả phạm vi sở hữu. Schema `User` không chứa passwordHash. Các trường evidence/snapshot/JSON lịch sử được giữ mở khi cấu trúc phụ thuộc nguồn hoặc phiên bản; đây là JSON cần kiểm tra trước khi dùng, không phải `any` cho toàn bộ response.
 
@@ -572,7 +574,7 @@ PORT=3001 npm run dev
 Ví dụ dùng cổng 3001 để tránh trùng ứng dụng khác; mặc định vẫn là 3000 nếu không đặt `PORT`. Trong Postman đặt `baseUrl = http://localhost:3001/api`.
 
 1. `GET {{baseUrl}}/health`: kiểm tra server đang phản hồi; endpoint này chưa kiểm tra kết nối database.
-2. `POST {{baseUrl}}/auth/login`, body JSON `{"email":"<email tài khoản>","password":"<mật khẩu>"}`. Dùng tài khoản đã được cấp; repo không chứa mật khẩu thật.
+2. `POST {{baseUrl}}/auth/login`, body JSON `{"email":"<email tài khoản>","password":"<mật khẩu>"}`. Dùng tài khoản đã được cấp, hoặc tạo tài khoản SCOUT bằng `POST {{baseUrl}}/auth/register`; repo không chứa mật khẩu thật.
 3. Lấy `data.accessToken`, đặt Authorization → Bearer Token cho các request tiếp theo. `GET {{baseUrl}}/auth/me` kiểm tra phiên, `POST {{baseUrl}}/auth/logout` hủy phiên.
 
 Migration tạo cấu hình V3 mặc định trong DB và kích hoạt nếu chưa có cấu hình V3 active. Nếu chưa có Admin, chạy `npm run admin:create`. Không cần tạo lại tài khoản mỗi lần test.
@@ -609,7 +611,7 @@ Dữ liệu thực còn thiếu báo giá/lương dự kiến, hợp đồng và
 
 ### Kiểm thử
 
-Test được chia thành `tests/unit/` (công thức, chuẩn bị dữ liệu), `tests/integration/` (HTTP và ràng buộc DB), `tests/helpers/` (mở/đóng server và gửi request dùng chung). Có 20 nhóm npm test, gồm test:lists kiểm tra phân trang/bộ lọc/quyền sở hữu; runner đọc danh sách từ package.json, không cần duy trì thêm danh sách tên trùng.
+Test được chia thành `tests/unit/` (công thức, chuẩn bị dữ liệu), `tests/integration/` (HTTP và ràng buộc DB), `tests/helpers/` (mở/đóng server và gửi request dùng chung). Có 21 nhóm npm test, gồm test:lists kiểm tra phân trang/bộ lọc/quyền sở hữu và test:register kiểm tra đăng ký công khai; runner đọc danh sách từ package.json, không cần duy trì thêm danh sách tên trùng.
 
 `npm run test:unit` không kết nối PostgreSQL. Với integration, nhóm V3 có API hoặc toàn bộ npm test, dùng database test riêng đã migrate. Bộ test hiện chưa tự ép TEST_DATABASE_URL hay tạo DB tạm; cần đặt DATABASE_URL của tiến trình test đúng database riêng trước khi chạy.
 
