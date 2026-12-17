@@ -3,6 +3,7 @@ import { Activity, ArrowDownLeft, Database, Pencil, Trash2, ArrowUpRight, Bell, 
 import { api, apiAll, checkHealth, money } from './api.js'
 import AdminData from './AdminData.jsx'
 import MoneyInput from './MoneyInput.jsx'
+import Intro from './Intro.jsx'
 import RoleRadar from './RoleRadar.jsx'
 
 const nav = [
@@ -25,8 +26,8 @@ const strategies = [
 const fmtScore = (v) => v == null ? '—' : Math.round(Number(v))
 const getName = (item) => item?.player?.name || item?.player?.fullName || item?.playerName || `Cầu thủ #${item?.playerId ?? item?.id ?? '—'}`
 
-function Login({ onLogin }) {
-  const [mode, setMode] = useState('login'); const register = mode === 'register'
+function Login({ onLogin, initialMode = 'login', onBack }) {
+  const [mode, setMode] = useState(initialMode); const register = mode === 'register'
   const [username, setUsername] = useState(''); const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [confirm, setConfirm] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState('')
   function switchMode(next) { setMode(next); setError(''); setPassword(''); setConfirm('') }
   async function submit(e) {
@@ -35,7 +36,7 @@ function Login({ onLogin }) {
     setBusy(true)
     try { const data = register ? await api('/auth/register', { method: 'POST', body: { username: username.trim(), email: email.trim(), password } }) : await api('/auth/login', { method: 'POST', body: { email, password } }); onLogin(data) } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
-  return <main className="login-shell"><div className="login-art"><div className="brand"><span className="brand-mark"><Activity size={19} /></span> TOUCHLINE</div><div className="art-copy"><span className="eyebrow">INTELLIGENCE FOR THE GAME</span><h1>Find the player<br />who changes <i>everything.</i></h1><p>Nền tảng scouting và matching cầu thủ cho những quyết định chuyển nhượng sáng suốt hơn.</p></div><div className="art-foot"><span>SCOUTING · ANALYTICS · TRANSFERS</span><span>01 / 04</span></div></div><section className="login-panel"><div className="mobile-brand"><span className="brand-mark"><Activity size={18} /></span> TOUCHLINE</div><div className="login-card"><div className="login-icon"><ShieldAlert size={20} /></div><span className="eyebrow">{register ? 'TẠO TÀI KHOẢN MỚI' : 'CHÀO MỪNG TRỞ LẠI'}</span><h2>{register ? 'Đăng ký' : 'Đăng nhập'}</h2><p>{register ? 'Tài khoản mới có quyền Scout: tìm kiếm, matching và lập shortlist.' : 'Đăng nhập để tiếp tục phiên làm việc của bạn.'}</p><form onSubmit={submit}>
+  return <main className="login-shell"><div className="login-art"><div className="brand"><span className="brand-mark"><Activity size={19} /></span> TOUCHLINE</div><div className="art-copy"><span className="eyebrow">INTELLIGENCE FOR THE GAME</span><h1>Find the player<br />who changes <i>everything.</i></h1><p>Nền tảng scouting và matching cầu thủ cho những quyết định chuyển nhượng sáng suốt hơn.</p></div><div className="art-foot"><span>SCOUTING · ANALYTICS · TRANSFERS</span><span>01 / 04</span></div></div><section className="login-panel">{onBack && <button type="button" className="login-back" onClick={onBack}><ChevronLeft size={15} /> Giới thiệu</button>}<div className="mobile-brand"><span className="brand-mark"><Activity size={18} /></span> TOUCHLINE</div><div className="login-card"><div className="login-icon"><ShieldAlert size={20} /></div><span className="eyebrow">{register ? 'TẠO TÀI KHOẢN MỚI' : 'CHÀO MỪNG TRỞ LẠI'}</span><h2>{register ? 'Đăng ký' : 'Đăng nhập'}</h2><p>{register ? 'Tài khoản mới có quyền Scout: tìm kiếm, matching và lập shortlist.' : 'Đăng nhập để tiếp tục phiên làm việc của bạn.'}</p><form onSubmit={submit}>
     {register && <label>Tên đăng nhập<input autoComplete="username" required minLength={3} maxLength={50} pattern="[a-zA-Z0-9_]{3,50}" title="3–50 ký tự: chữ, số hoặc dấu gạch dưới" value={username} onChange={e => setUsername(e.target.value)} placeholder="vd: scout_hanoi" /></label>}
     <label>Email<input type="email" autoComplete={register ? 'email' : 'username'} required maxLength={100} value={email} onChange={e => setEmail(e.target.value)} placeholder="ten@clb.com" /></label>
     <label>Mật khẩu<input type="password" autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? 8 : undefined} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} placeholder={register ? 'Ít nhất 8 ký tự' : 'Nhập mật khẩu'} /></label>
@@ -48,6 +49,7 @@ function App() {
   const [active, setActive] = useState('Tổng quan'); const [mobileOpen, setMobileOpen] = useState(false)
   const [clubs, setClubs] = useState([]); const [requirements, setRequirements] = useState([]); const [shortlists, setShortlists] = useState([]); const [results, setResults] = useState(null); const [template, setTemplate] = useState(null)
   const [notice, setNotice] = useState(''); const [error, setError] = useState(''); const [loading, setLoading] = useState(false)
+  const [intro, setIntro] = useState(() => sessionStorage.getItem('touchline.intro') !== 'seen'); const [loginMode, setLoginMode] = useState('login')
   const [apiStatus, setApiStatus] = useState('checking')
   const [requirementId, setRequirementId] = useState(''); const [modal, setModal] = useState(false); const [busy, setBusy] = useState(false)
   const [form, setForm] = useState(emptyRequirement); const [editingReq, setEditingReq] = useState(null)
@@ -95,7 +97,10 @@ function App() {
   async function evaluate(playerId, save = false) { setBusy(true); setError(''); try { const data = await api('/matching/v3/evaluate', { token, method: 'POST', body: { playerId: Number(playerId), requirementId: Number(requirementId), season: searchForm.season, roleIds, strategy: searchForm.strategy, options: { dataMode: searchForm.dataMode, minMinutes: Number(searchForm.minMinutes), topN: Number(searchForm.topN) }, save } }); setSelected(data); if (save && data.saved) flash('Đã lưu kết quả matching vào lịch sử.') } catch (err) { setError(err.message) } finally { setBusy(false) } }
   async function addShortlist(item) { try { await api('/shortlist-items', { token, method: 'POST', body: { playerId: Number(item.playerId ?? item.player?.id), requirementId: Number(requirementId), note: 'Được chọn từ Matching V3' } }); flash(`${getName(item)} đã thêm vào shortlist.`) } catch (err) { setError(err.message) } }
   async function logout() { try { await api('/auth/logout', { token, method: 'POST' }) } catch {} setSession(null); setResults(null); setSelected(null) }
-  if (!session?.accessToken) return <Login onLogin={setSession} />
+  if (!session?.accessToken) {
+    if (intro) return <Intro onStart={mode => { sessionStorage.setItem('touchline.intro', 'seen'); setLoginMode(mode); setIntro(false) }} />
+    return <Login key={loginMode} initialMode={loginMode} onLogin={setSession} onBack={() => setIntro(true)} />
+  }
 
   const currentList = results?.[tab] || []
   const filtered = currentList.filter(x => getName(x).toLowerCase().includes(query.toLowerCase()))
