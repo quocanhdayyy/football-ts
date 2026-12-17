@@ -10,7 +10,28 @@ export async function checkHealth() {
   }
 }
 
-export async function api(path, { token, method = 'GET', body } = {}) {
+// Like api(), but keeps the list envelope so callers can read meta.total for paging.
+export async function apiList(path, token) {
+  return request(path, { token })
+}
+
+// Reads every page of a list endpoint (the API caps pageSize at 100).
+export async function apiAll(path, token) {
+  const all = []
+  for (let page = 1; ; page++) {
+    const sep = path.includes('?') ? '&' : '?'
+    const { data, meta } = await request(`${path}${sep}page=${page}&pageSize=100`, { token })
+    all.push(...(data || []))
+    if (!data?.length || all.length >= (meta?.total ?? 0)) return all
+  }
+}
+
+export async function api(path, options = {}) {
+  const payload = await request(path, options)
+  return payload?.data ?? payload
+}
+
+async function request(path, { token, method = 'GET', body } = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
     method,
     headers: {
@@ -27,7 +48,7 @@ export async function api(path, { token, method = 'GET', body } = {}) {
     error.status = response.status
     throw error
   }
-  return payload.data ?? payload
+  return payload
 }
 
 export const money = (value) => value == null ? 'Chưa có dữ liệu' : new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(value))
