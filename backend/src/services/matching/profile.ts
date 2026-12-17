@@ -36,7 +36,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * eligible for the requirement) the group's most-weighted metrics are returned
  * with raw values only, since no comparable percentile was computed.
  */
-export function highlights(candidate: Candidate | undefined, metrics: Explained | null, roleId: string | null, limit = 5) {
+export function highlights(candidate: Candidate | undefined, metrics: Explained | null, roleId: string | null, limit = 5, order: "percentile" | "weight" = "percentile") {
   if (!candidate?.group) return [];
   const role = catalog.find(r => r.id === roleId);
   const weights: Record<string, number> = {};
@@ -48,6 +48,14 @@ export function highlights(candidate: Candidate | undefined, metrics: Explained 
     return { key, ...metricLabels[key]!, value: round2(explained?.raw ?? m!.value), percentile: explained ? round2(explained.percentile) : null,
       estimated: (explained?.status ?? m!.status) === "ESTIMATED" };
   });
-  rows.sort((a, b) => metrics ? (b.percentile ?? -1) - (a.percentile ?? -1) || weights[b.key]! - weights[a.key]! : weights[b.key]! - weights[a.key]!);
+  // "weight" keeps a fixed, role-defined order so radar shapes are comparable between players.
+  rows.sort((a, b) => order === "percentile" && metrics ? (b.percentile ?? -1) - (a.percentile ?? -1) || weights[b.key]! - weights[a.key]! : weights[b.key]! - weights[a.key]! || a.key.localeCompare(b.key));
   return rows.slice(0, limit);
+}
+
+/** Every weighted metric of one role, in role-weight order, for the detail radar chart. */
+export function radar(candidate: Candidate | undefined, metrics: Explained | null, roleId: string | null) {
+  const role = catalog.find(r => r.id === roleId);
+  if (!role || !metrics) return null;
+  return { roleId: role.id, roleName: role.name, metrics: highlights(candidate, metrics, role.id, Infinity, "weight") };
 }

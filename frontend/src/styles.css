@@ -47,3 +47,17 @@
 .budget-hint em{display:block;color:#a06b2c;font-style:normal}
 .budget-hint .btn{white-space:nowrap;font-size:12px}
 .row-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.radar-note{font-size:12px;color:#7d8578;margin:4px 0 0;line-height:1.5}
+.radar-wrap{position:relative;max-width:520px;margin:6px auto 0}
+.radar-wrap svg{display:block;width:100%;height:auto;overflow:visible}
+.radar-label{font:500 11px var(--display,inherit);fill:#4a5246;cursor:default}
+.radar-label.is-active{fill:var(--ink);font-weight:700}
+.radar-pct{font:600 10px var(--mono,monospace);fill:#8a9186}
+.radar-wrap circle[tabindex]{cursor:pointer;outline:none}
+.radar-tip{position:absolute;transform:translate(-50%,calc(-100% - 12px));background:var(--deep,#1c2923);color:#fff;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.45;display:grid;gap:1px;pointer-events:none;white-space:nowrap;box-shadow:0 8px 24px #0003;z-index:2}
+.radar-tip span{color:#d5dccf}
+.radar-table{margin-top:6px;font-size:12px}
+.radar-table summary{cursor:pointer;color:#5d655a;font-weight:600}
+.radar-table table{width:100%;border-collapse:collapse;margin-top:8px}
+.radar-table th{text-align:left;font:600 10px var(--mono,monospace);color:#7d8578;text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
+.radar-table td{padding:6px 8px;border-bottom:1px solid #eef0ea}

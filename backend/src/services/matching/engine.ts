@@ -10,7 +10,7 @@ import { loadDataset, resolveConfig, asJson, ROLE_ALGORITHM } from "./squad.serv
 import { eligibility, scoreVector, record } from "./performance";
 import { financial, weighted, verifiedFreeAgent } from "./financial";
 import { risk } from "./risk";
-import { highlights } from "./profile";
+import { highlights, radar } from "./profile";
 
 export type MatchingInputV3 = { requirementId: number; season: string; roleIds: string[]; options: RunOptions; configId?: number;
   valuationSource?: string; strategy?: keyof typeof strategies; pillarWeights?: Weights };
@@ -122,7 +122,8 @@ async function evaluateBatch(tx: Prisma.TransactionClient, input: MatchingInputV
       seasonStats: row ? { season: row.season, appearances: row.appearances, minutesPlayed: row.minutesPlayed, goals: row.goals, assists: row.assists,
         yellowCards: row.yellowCards, redCards: row.redCards } : null,
       highlights: highlights(candidate, highlightGroup && vector ? vector.metricsByGroup[highlightGroup] ?? null : null,
-        chosen?.roleId ?? available[0]?.roleId ?? null) };
+        chosen?.roleId ?? available[0]?.roleId ?? null),
+      radar: radar(candidate, highlightGroup && vector ? vector.metricsByGroup[highlightGroup] ?? null : null, chosen?.roleId ?? available[0]?.roleId ?? null) };
     results.push({ player: { id: player.id, name: player.name, position: player.position, age, currentClubId: contract?.clubId ?? null, ...profile }, complete, status: excluded.length ? "EXCLUDED" : complete ? "COMPLETE" : "INCOMPLETE",
       totalScore: complete ? rounded(total) : null, financialScore: rounded(finance.score), squadScore: rounded(squad), riskScore: rounded(riskResult.score),
       precision: { total: complete ? total : null, financial: finance.score, squad, risk: riskResult.score, fee }, criteria, missing: [...new Set(missing)], excluded,

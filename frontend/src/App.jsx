@@ -3,6 +3,7 @@ import { Activity, ArrowDownLeft, Database, Pencil, Trash2, ArrowUpRight, Bell, 
 import { api, apiAll, checkHealth, money } from './api.js'
 import AdminData from './AdminData.jsx'
 import MoneyInput from './MoneyInput.jsx'
+import RoleRadar from './RoleRadar.jsx'
 
 const nav = [
   { label: 'Tổng quan', icon: LayoutDashboard }, { label: 'Tìm kiếm cầu thủ', icon: Compass },
@@ -138,6 +139,7 @@ function PlayerProfile({ player }) {
     ['Giá trị thị trường', money(player.marketValue)], ['Hết hợp đồng', fmtDate(player.contractEndsOn)]]
   return <><div className="detail-section"><h4>Thông tin cơ bản</h4><div className="profile-facts">{facts.map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}</div>
     {s && <div className="profile-season">Mùa {s.season}: <b>{s.appearances}</b> trận · <b>{s.minutesPlayed}</b> phút · <b>{s.goals}</b> bàn · <b>{s.assists}</b> kiến tạo · <b>{s.yellowCards}</b> thẻ vàng · <b>{s.redCards}</b> thẻ đỏ</div>}</div>
+    <RoleRadar radar={player.radar} format={fmtMetric} />
     {player.highlights?.length > 0 && <div className="detail-section"><h4>Chỉ số đặc trưng</h4><div className="highlight-list">{player.highlights.map(h => <div className="highlight-row" key={h.key}>
       <span className="highlight-label">{h.label}{h.estimated && <em title="Giá trị ước tính"> · ước tính</em>}</span><b>{fmtMetric(h)}</b>
       <div className="score-track"><i style={{ width: `${Math.min(100, Math.max(0, Number(h.percentile) || 0))}%` }} /></div>

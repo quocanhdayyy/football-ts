@@ -7740,6 +7740,66 @@
                   ],
                   "additionalProperties": true
                 }
+              },
+              "radar": {
+                "type": "object",
+                "properties": {
+                  "roleId": {
+                    "type": "string"
+                  },
+                  "roleName": {
+                    "type": "string"
+                  },
+                  "metrics": {
+                    "type": "array",
+                    "description": "Mọi chỉ số có trọng số của vai trò, theo thứ tự trọng số cố định để hình radar so sánh được giữa các cầu thủ.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "enum": [
+                            "PER_90",
+                            "PERCENT"
+                          ]
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "percentile": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "estimated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "unit",
+                        "value",
+                        "percentile",
+                        "estimated"
+                      ],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "roleId",
+                  "roleName",
+                  "metrics"
+                ],
+                "additionalProperties": true,
+                "nullable": true,
+                "description": "Dữ liệu biểu đồ radar của vai trò được chọn (hoặc vai trò tốt nhất); null khi cầu thủ không có percentile cho nhóm vị trí của nhu cầu."
               }
             },
             "required": [
@@ -7756,7 +7816,8 @@
               "currentClub",
               "contractEndsOn",
               "seasonStats",
-              "highlights"
+              "highlights",
+              "radar"
             ],
             "additionalProperties": true
           },
@@ -8178,6 +8239,66 @@
                   ],
                   "additionalProperties": true
                 }
+              },
+              "radar": {
+                "type": "object",
+                "properties": {
+                  "roleId": {
+                    "type": "string"
+                  },
+                  "roleName": {
+                    "type": "string"
+                  },
+                  "metrics": {
+                    "type": "array",
+                    "description": "Mọi chỉ số có trọng số của vai trò, theo thứ tự trọng số cố định để hình radar so sánh được giữa các cầu thủ.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "enum": [
+                            "PER_90",
+                            "PERCENT"
+                          ]
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "percentile": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "estimated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "unit",
+                        "value",
+                        "percentile",
+                        "estimated"
+                      ],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "roleId",
+                  "roleName",
+                  "metrics"
+                ],
+                "additionalProperties": true,
+                "nullable": true,
+                "description": "Dữ liệu biểu đồ radar của vai trò được chọn (hoặc vai trò tốt nhất); null khi cầu thủ không có percentile cho nhóm vị trí của nhu cầu."
               }
             },
             "required": [
@@ -8194,7 +8315,8 @@
               "currentClub",
               "contractEndsOn",
               "seasonStats",
-              "highlights"
+              "highlights",
+              "radar"
             ],
             "additionalProperties": true
           },
