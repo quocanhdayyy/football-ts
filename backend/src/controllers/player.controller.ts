@@ -128,12 +128,24 @@ export const listPlayers = endpoint(async (req, res) => {
   if (q) where.name = { contains: q, mode: "insensitive" };
   if (req.query.position !== undefined) where.position = readPosition(req.query.position);
   const league = queryEnum(req, "league", leagueNames), season = querySeason(req), clubId = queryId(req, "clubId");
-  // Membership comes from season metrics, never an invented current-club relation.
-  if (league || season) where.stats = { some: {
-    season: season ?? "2025/2026",
-    ...(league ? { metrics: { is: { evidence: { path: ["leagues"], array_contains: [league] } } } } : {}),
-  } };
-  if (clubId !== undefined) where.clubSeasons = { some: { clubId, season: season ?? "2025/2026" } };
+  // Membership comes from season metrics. Without an explicit season, league/club filters also
+  // include the current squad by ACTIVE contract, so players added by an admin (no match data yet)
+  // still show up under their club and league. An explicit season keeps the match-data meaning only.
+  const conditions: Prisma.PlayerWhereInput[] = [];
+  const activeContract = (club: Prisma.ContractWhereInput): Prisma.PlayerWhereInput =>
+    ({ contracts: { some: { status: "ACTIVE", ...club } } });
+  if (league || season) {
+    const played: Prisma.PlayerWhereInput = { stats: { some: {
+      season: season ?? "2025/2026",
+      ...(league ? { metrics: { is: { evidence: { path: ["leagues"], array_contains: [league] } } } } : {}),
+    } } };
+    conditions.push(league && !season ? { OR: [played, activeContract({ club: { league: { equals: league, mode: "insensitive" } } })] } : played);
+  }
+  if (clubId !== undefined) {
+    const played: Prisma.PlayerWhereInput = { clubSeasons: { some: { clubId, season: season ?? "2025/2026" } } };
+    conditions.push(season ? played : { OR: [played, activeContract({ clubId })] });
+  }
+  if (conditions.length) where.AND = conditions;
   const [data, total] = await getPlayers(where, page.skip, page.take);
   res.json({ status: "success", data, meta: { page: page.page, pageSize: page.pageSize, total } });
 });

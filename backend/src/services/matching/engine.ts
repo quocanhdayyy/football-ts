@@ -28,6 +28,8 @@ async function evaluateBatch(tx: Prisma.TransactionClient, input: MatchingInputV
   const config = await resolveConfig(tx, input.configId, ownerId === undefined), weights = input.pillarWeights ?? (input.strategy ? strategies[input.strategy] : config.pillarWeights);
   if (save) await tx.$queryRaw`SELECT id FROM scoring_configs WHERE id=${config.id} FOR SHARE`;
   const now = new Date(), asOf = evaluationDay(now), data = await loadDataset(tx, input.season, config, input.options.dataMode);
+  // The requirement's age range always applies; optional request ages can only narrow it.
+  const minimumAge = Math.max(requirement.minAge, input.options.minimumAge ?? 0), maximumAge = Math.min(requirement.maxAge, input.options.maximumAge ?? 100);
   const players = ids ? await tx.player.findMany({ where: { id: { in: ids } }, orderBy: { id: "asc" } }) : data.candidates.filter(c => c.inScope).map(c => c.row.player);
   if (ids && players.length !== ids.length) throw new ApiError(404, "Không tìm thấy cầu thủ.");
   const playerIds = players.map(p => p.id), candidates = new Map(data.candidates.map(c => [c.row.playerId, c]));
@@ -63,9 +65,7 @@ async function evaluateBatch(tx: Prisma.TransactionClient, input: MatchingInputV
     if (finance.fee.allowed === false) excluded.push("feeAboveTolerance"); else if (finance.fee.allowed === null) missing.push("feeForEligibility");
     if (finance.salary.allowed === false) excluded.push("wageAboveTolerance"); else if (finance.salary.allowed === null) missing.push("wageForEligibility");
     const age = playerAge(player.dateOfBirth, asOf);
-    if (input.options.minimumAge !== null || input.options.maximumAge !== null) {
-      if (age === null) missing.push("age"); else if (age < (input.options.minimumAge ?? 0) || age > (input.options.maximumAge ?? 100)) excluded.push("ageOutsideRange");
-    }
+    if (age === null) missing.push("age"); else if (age < minimumAge || age > maximumAge) excluded.push("ageOutsideRange");
     if (input.options.preferredFoot && player.preferredFoot !== input.options.preferredFoot && player.preferredFoot !== "BOTH") {
       if (!player.preferredFoot) missing.push("preferredFoot"); else excluded.push("preferredFootMismatch");
     }

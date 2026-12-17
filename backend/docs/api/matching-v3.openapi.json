@@ -1343,7 +1343,7 @@
                 "Ligue 1"
               ]
             },
-            "description": "Giải trong evidence.leagues của metrics mùa thống kê, không phải CLB hiện tại. Có league nhưng thiếu season thì dùng 2025/2026. Cầu thủ thiếu bằng chứng giải không khớp bộ lọc này."
+            "description": "Giải trong evidence.leagues của metrics mùa thống kê. Thiếu season thì dùng 2025/2026 và tính thêm cầu thủ đang có hợp đồng ACTIVE với CLB thuộc giải đó; có season thì chỉ xét dữ liệu thống kê của mùa đó."
           },
           {
             "name": "clubId",
@@ -1353,7 +1353,7 @@
               "minimum": 1,
               "maximum": 2147483647
             },
-            "description": "CLB cầu thủ đã thi đấu trong mùa; một cầu thủ có thể thuộc nhiều CLB. Không khẳng định CLB hiện tại. Thiếu season thì dùng 2025/2026."
+            "description": "CLB cầu thủ đã thi đấu trong mùa; một cầu thủ có thể thuộc nhiều CLB. Thiếu season thì dùng 2025/2026 và tính thêm cầu thủ đang có hợp đồng ACTIVE với CLB; có season thì chỉ xét dữ liệu thi đấu của mùa đó."
           },
           {
             "name": "season",
@@ -7144,7 +7144,7 @@
           "leagues": [],
           "topN": 10
         },
-        "description": "Tuổi chỉ lọc nếu options có minimumAge/maximumAge; không ngầm lấy minAge/maxAge của nhu cầu. contractMinYears ≤ contractMaxYears; minimumAge ≤ maximumAge. Trần điểm tại 900 phút là 65, có thể không qua minimumRoleScore mặc định 70."
+        "description": "Luôn lọc theo minAge/maxAge của nhu cầu; minimumAge/maximumAge trong options chỉ thu hẹp thêm khoảng đó. contractMinYears ≤ contractMaxYears; minimumAge ≤ maximumAge. Trần điểm tại 900 phút là 65, có thể không qua minimumRoleScore mặc định 70."
       },
       "EvaluateRequest": {
         "type": "object",

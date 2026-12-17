@@ -371,7 +371,7 @@ Body evaluate mẫu (thay requirementId bằng nhu cầu ST thuộc quyền mìn
 
 Chọn `MONEYBALL`, `BALANCED`, `LONG_TERM`, `IMMEDIATE_ROLE`; hoặc bỏ strategy và gửi `pillarWeights:{"financial":30,"squad":50,"risk":20}`. Backend chuẩn hóa về tổng 1. Không gửi cả hai; bỏ cả hai dùng trọng số cấu hình. Không gửi `userId`.
 
-Các options còn lại (không gửi thì dùng mặc định): `allowPositionShift:false`, `contractMinYears:2`, `contractMaxYears:4`, `holdingYears:3`, `minimumAge:null`, `maximumAge:null`, `preferredFoot:null`, `leagues:[]`, `topN:10`. Giải nhận đúng tên Premier League, La Liga, Bundesliga, Serie A, Ligue 1. Tuổi chỉ lọc khi gửi options tương ứng. Dung sai dùng tỷ lệ: 0.2 = 20%, không phải 20.
+Các options còn lại (không gửi thì dùng mặc định): `allowPositionShift:false`, `contractMinYears:2`, `contractMaxYears:4`, `holdingYears:3`, `minimumAge:null`, `maximumAge:null` (luôn lọc theo minAge/maxAge của nhu cầu; hai option này chỉ thu hẹp thêm), `preferredFoot:null`, `leagues:[]`, `topN:10`. Giải nhận đúng tên Premier League, La Liga, Bundesliga, Serie A, Ligue 1. Tuổi chỉ lọc khi gửi options tương ứng. Dung sai dùng tỷ lệ: 0.2 = 20%, không phải 20.
 
 Rank dùng body chung nhưng bỏ `playerId`/`save`, thêm `playerIds:[1700,369]`, `page:1`, `pageSize:20` (tối đa 100). Search bỏ thêm `playerIds`; chỉ tìm trong cohort import của mùa. Không lọc lại tập percentile theo danh sách ID hay options giải. Rank/search không nhận save.
 
@@ -408,7 +408,7 @@ Tất cả **18 GET danh sách** hiện dùng `x-pagination: page`, response `{s
 | GET danh sách | Bộ lọc ngoài page/pageSize |
 | --- | --- |
 | clubs | q (một phần tên), country, league (khớp đúng, không phân biệt hoa thường) |
-| players | q (một phần tên, không phân biệt hoa thường), position (vị trí chính), league, clubId (CLB đã thi đấu trong mùa), season |
+| players | q (một phần tên, không phân biệt hoa thường), position (vị trí chính), league (khi không gửi season thì tính thêm hợp đồng ACTIVE với CLB thuộc giải), clubId (CLB đã thi đấu trong mùa; khi không gửi season thì tính thêm cầu thủ đang có hợp đồng ACTIVE với CLB), season |
 | player-stats | playerId, season |
 | contracts | playerId, clubId, status=ACTIVE/EXPIRED/TERMINATED |
 | injury-history | playerId |
