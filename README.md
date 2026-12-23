@@ -31,7 +31,21 @@ npx prisma migrate deploy --config prisma7.config.ts
 npm run dev
 ```
 
-Migration tạo cấu trúc bảng, không mang theo dữ liệu PostgreSQL trên máy tác giả. Muốn nhập dữ liệu cầu thủ, đọc [quy trình nhập](backend/docs/data.md#overview) trước khi chạy script. Tạo admin bằng `npm run admin:create`.
+Migration chỉ tạo cấu trúc bảng. Để có dữ liệu thật (2.702 cầu thủ, 102 CLB, thống kê, lịch sử giá, nhu cầu và Matching input), nạp bản dump đi kèm repo sau bước `migrate deploy`:
+
+```sh
+npm run db:restore
+```
+
+Lệnh đọc `backend/seed/football_transfer.dump` bằng `pg_restore` (cần thư mục `bin` của PostgreSQL trong PATH). Nếu database đã có dữ liệu, lệnh từ chối; `npm run db:restore -- --force` sẽ **xóa toàn bộ** dữ liệu hiện có rồi nạp lại. Tài khoản đi kèm bản dump:
+
+| Email | Mật khẩu | Vai trò |
+|---|---|---|
+| admin@football.local | Admin@12345 | ADMIN |
+| scout@football.local | Scout@12345 | SCOUT |
+| scout_demo@football.local | Scout@12345 | SCOUT |
+
+Đây là mật khẩu demo công khai, không dùng cho môi trường thật. Muốn tự nhập lại dữ liệu từ nguồn, đọc [quy trình nhập](backend/docs/data.md#overview). Database trống thì tạo admin bằng `npm run admin:create`.
 
 API mặc định tại `http://localhost:3000/api`. `GET /api/health` trả trạng thái API kèm `database: "up" | "down"`; trả 503 khi không kết nối được PostgreSQL. Backend chỉ phục vụ API; UI test `/login` đã gỡ. Thử bằng Postman/curl theo [hướng dẫn](backend/docs/api/README.md#testing); giao diện sản phẩm do FE phát triển riêng. Nếu cổng 3000 đang dùng cho ứng dụng khác, chạy `PORT=3001 npm run dev` và đặt base URL FE là `http://localhost:3001/api`.
 
@@ -44,7 +58,7 @@ Build tự sinh lại Prisma Client theo `prisma/schema.prisma`, xóa bản `dis
 
 ## Chạy và build FE để demo
 
-Làm theo mục [Chạy backend](#chạy-backend) ở terminal thứ nhất, thêm dữ liệu demo trước khi khởi động:
+Làm theo mục [Chạy backend](#chạy-backend) ở terminal thứ nhất (khuyến nghị `npm run db:restore` để có dữ liệu thật). Nếu thay vào đó muốn database demo tổng hợp nhỏ:
 
 ```powershell
 cd backend
@@ -107,5 +121,3 @@ Các API được mount tại `src/routes/index.ts`; Matching chỉ dùng `/api/
 - Trong backend: `npm run test:unit` chạy nhanh công thức/chuẩn bị dữ liệu, không kết nối PostgreSQL. `npm run test:integration` kiểm tra API/DB; `npm test` chạy đủ 21 nhóm; `npm run test:matching-v3:all` chạy nhóm V3 gồm cả API. Các lệnh có integration cần `DATABASE_URL` trỏ database test riêng đã migrate, chưa tự tạo DB tạm. `npm run matching:v3:audit` kiểm kê dữ liệu local chỉ đọc.
 
 Bốn giai đoạn kỹ thuật V3 đã có; dữ liệu ước tính vẫn được gắn nhãn. Lương/hợp đồng/chấn thương thiếu sẽ làm tổng chưa tính được, không tự thay bằng số giả. [Độ phủ và giới hạn kiểm chứng](backend/docs/data.md#v3-stage-4).
-
-admin@football.local / Admin@12345

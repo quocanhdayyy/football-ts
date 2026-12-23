@@ -11,6 +11,7 @@
     "start": "node dist/server.js",
     "admin:create": "tsx scripts/create-admin.ts",
     "demo:seed": "tsx scripts/seed-demo.ts",
+    "db:restore": "tsx scripts/db-restore.ts",
     "data:fetch": "python3 scripts/data/transfermarkt/fetch-transfermarkt.py",
     "data:prepare": "python3 scripts/data/transfermarkt/prepare-transfermarkt.py",
     "data:import": "node --import tsx scripts/data/transfermarkt/import-transfermarkt.cjs",
