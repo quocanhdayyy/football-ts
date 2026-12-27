@@ -38,6 +38,7 @@
     "test:estimation": "node tests/unit/stat-estimation.test.cjs",
     "test:estimation-api": "tsx tests/integration/stat-estimate-api.test.cjs",
     "data:estimate:prepare": "python3 scripts/data/estimation/prepare-personal-stat-evidence.py",
+    "data:infer": "tsx scripts/data/inference/infer-matching-data.ts",
     "data:metrics:fetch": "python3 scripts/data/metrics/fetch-v3-metric-sources.py",
     "data:metrics": "node --import tsx scripts/data/metrics/import-v3-metrics.cjs",
     "test:metrics": "python3 tests/unit/v3-metrics.test.py",

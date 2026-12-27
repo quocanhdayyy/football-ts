@@ -537,6 +537,40 @@ Thay 15 bằng Admin thực tế. Ngày 17/11/2026: 2.684 cầu thủ trong ph�
 Gọi `POST /api/matching/v3/squad/preview` với ID cầu thủ, mùa và options theo [hướng dẫn](api/README.md#thử-riêng-điểm-vai-trò). Ví dụ ID local: Haaland 1700, Van Dijk 369, Alisson 262. Response có percentile, ước tính và dữ liệu thiếu. Các ví dụ này là điểm thử của mô hình, không phải đánh giá chính thức.
 
 
+<a id="inferred"></a>
+
+## Dữ liệu suy luận INFERRED_V1 (đầu vào F và R)
+
+Nguồn công khai không có lương, báo giá phí chuyển nhượng hay lịch sử chấn thương đầy đủ. Để Matching tính được F và R cho cầu thủ thật, `scripts/data/inference/infer-matching-data.ts` sinh các đầu vào dưới đây. Mỗi dòng đều gắn nguồn bắt đầu bằng `INFERRED_V1:`, nên luôn phân biệt được với dữ liệu quan sát.
+
+| Đầu vào | Cách suy luận | Nguồn ghi trong DB |
+|---|---|---|
+| Giá trị thị trường | Giá trên hồ sơ Transfermarkt; thiếu thì lấy lần định giá gần nhất; vẫn thiếu thì lấy trung vị cùng vị trí và giải | — |
+| Lương năm (hợp đồng) | `min(30 triệu, max(sàn giải, giá trị × tỷ lệ giải))`: Premier League 13% (sàn 1,2 triệu), La Liga và Bundesliga 11%, Serie A và Ligue 1 10% | hợp đồng ACTIVE |
+| Báo giá phí | giá trị thị trường × 1,15 | `INFERRED_V1:fee=market value x 1.15` |
+| Lương đề nghị | lương hợp đồng × 1,1 | `INFERRED_V1:salary=f(market value, league)` |
+| Hợp đồng | CLB hiện tại và ngày hết hạn lấy từ Transfermarkt; thiếu ngày hết hạn thì giả định còn 4/3/2/1 năm theo tuổi (<23, <27, <31, còn lại) | `INFERRED_V1:contract from transfermarkt...` |
+| Chấn thương | **Không có dữ liệu, giả định không chấn thương** trong 24 tháng, nên điểm chấn thương là 100 với mọi cầu thủ | `INFERRED_V1:no injury data available; assumed none` |
+| Chuỗi giá | Dùng lịch sử định giá Transfermarkt; mốc nào thiếu thì mang giá gần nhất sang. Cầu thủ không có lịch sử thì tạo chuỗi 5 mốc theo tăng trưởng giả định theo tuổi | `INFERRED_V1:market value series` |
+
+Hệ quả cần nói rõ khi trình bày kết quả:
+
+- **S** dựa trên thống kê thi đấu thật (có gắn nhãn ước tính ở từng chỉ số nếu có).
+- **F** gần như chỉ phụ thuộc giá trị thị trường, vì phí và lương đều suy ra từ nó.
+- **R_injury** bằng 100 với mọi người, nên R chỉ phân biệt được theo tuổi bán lại và xu hướng/biến động giá.
+- Điều này mâu thuẫn có chủ đích với nguyên tắc "không có bản ghi không có nghĩa là khỏe mạnh" của engine: đây là giả định của bản prototype, không phải dữ liệu y tế.
+
+Matching yêu cầu dữ liệu chấn thương được xác minh đến đúng ngày chạy, nên các dòng suy luận được dời mốc về hôm nay mỗi lần `npm run dev`/`npm start` (`npm run data:refresh-coverage`). Nhu cầu CLB mới tạo tự dùng lại báo giá suy luận của từng cầu thủ (`club-requirement.service.ts`).
+
+Chạy lại (mặc định dry-run; mọi dòng tạo ra được ghi vào manifest trong `data/inference/` để rollback):
+
+```sh
+npm run data:infer -- --actor-id <ADMIN_ID>          # xem kế hoạch
+npm run data:infer -- --actor-id <ADMIN_ID> --apply  # ghi vào DB
+```
+
+Script cần các file Transfermarkt gốc trong `data/transfermarkt/raw/` (không có trên Git).
+
 <a id="v3-stage-3"></a>
 
 ## V3 giai đoạn 3 — F/S/R, lọc và xếp hạng

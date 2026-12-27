@@ -147,6 +147,7 @@ Không cần chạy lại `db:setup`. Chỉ chạy lại khi muốn đưa databa
 - [ERD](backend/docs/erd.md): sơ đồ và ràng buộc database.
 - [Công thức Matching V3](backend/docs/data.md#v3-stage-3).
 - [Phạm vi và mức đầy đủ của dữ liệu](backend/docs/data.md#overview).
+- [Dữ liệu suy luận INFERRED_V1 cho điểm F và R](backend/docs/data.md#inferred).
 
 ### Git
 
