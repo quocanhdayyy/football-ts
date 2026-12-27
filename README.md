@@ -23,21 +23,19 @@ git push
 
 Chạy các lệnh trong thư mục `backend`. Cần Node.js tương thích các dependency trong `package-lock.json`, PostgreSQL và `.env` có `DATABASE_URL`; `PORT` mặc định 3000. Máy mới tạo `.env` từ [mẫu cấu hình](backend/.env.example) rồi điền kết nối của mình. Không đưa `.env` lên Git.
 
+Máy mới (đã cài PostgreSQL và tạo một database trống, ví dụ `football_transfer`):
+
 ```sh
 cd backend
-npm ci
-npm run prisma:generate
-npx prisma migrate deploy --config prisma7.config.ts
+cp .env.example .env        # Windows: Copy-Item .env.example .env — rồi sửa DATABASE_URL
+npm install                 # tự sinh Prisma Client
+npm run db:setup            # tạo bảng + nạp dữ liệu thật từ backend/seed/
 npm run dev
 ```
 
-Migration chỉ tạo cấu trúc bảng. Để có dữ liệu thật (2.702 cầu thủ, 102 CLB, thống kê, lịch sử giá, nhu cầu và Matching input), nạp bản dump đi kèm repo sau bước `migrate deploy`:
+Kiểm tra: mở `http://localhost:3000/api/health`, phải thấy `"database":"up"`. FE báo "API disconnected" nghĩa là backend chưa chạy (xem lỗi ở terminal backend); báo database lỗi nghĩa là `DATABASE_URL` sai hoặc PostgreSQL chưa bật.
 
-```sh
-npm run db:restore
-```
-
-Lệnh đọc `backend/seed/football_transfer.dump` bằng `pg_restore` (cần thư mục `bin` của PostgreSQL trong PATH). Nếu database đã có dữ liệu, lệnh từ chối; `npm run db:restore -- --force` sẽ **xóa toàn bộ** dữ liệu hiện có rồi nạp lại. Tài khoản đi kèm bản dump:
+`db:setup` = `prisma migrate deploy` + `db:restore`. `db:restore` đọc `backend/seed/football_transfer.dump` bằng `pg_restore` (cần thư mục `bin` của PostgreSQL trong PATH; Windows: `$env:Path += ";C:\Program Files\PostgreSQL\18\bin"`). Database đã có dữ liệu thì lệnh từ chối; `npm run db:restore -- --force` sẽ **xóa toàn bộ** dữ liệu hiện có rồi nạp lại. Mỗi lần `npm run dev`/`npm start`, backend tự làm mới phạm vi dữ liệu chấn thương *suy luận* về hôm nay (Matching V3 yêu cầu xác minh đến ngày chạy); dữ liệu xác minh thật không bị đổi. Tài khoản đi kèm bản dump:
 
 | Email | Mật khẩu | Vai trò |
 |---|---|---|

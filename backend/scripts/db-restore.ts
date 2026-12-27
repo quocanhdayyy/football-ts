@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { prisma } from "../src/config/prisma";
+import { refreshInferredCoverage } from "./refresh-inferred-coverage";
 
 const dumpPath = resolve(__dirname, "../seed/football_transfer.dump");
 const force = process.argv.includes("--force");
@@ -25,7 +26,6 @@ async function main() {
   if (tables.length) {
     await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"public"."${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
   }
-  await prisma.$disconnect();
 
   // pg_restore không hiểu tham số ?schema= của Prisma.
   const pgUrl = new URL(url);
@@ -35,8 +35,11 @@ async function main() {
     "-d", pgUrl.toString(), dumpPath,
   ], { stdio: "inherit" });
   if (result.error) throw new Error(`Không chạy được pg_restore: ${result.error.message}. Thêm thư mục bin của PostgreSQL vào PATH.`);
-  if (result.status !== 0) throw new Error("pg_restore thất bại, database chưa bị thay đổi bởi bước nạp.");
+  if (result.status !== 0) throw new Error("pg_restore thất bại: các bảng đã được làm trống, sửa lỗi phía trên rồi chạy lại `npm run db:restore -- --force`.");
+  const refreshed = await refreshInferredCoverage();
+  console.log(`Đã làm mới phạm vi dữ liệu chấn thương suy luận cho ${refreshed} cầu thủ.`);
 
+  await prisma.$disconnect();
   console.log("Đã nạp dữ liệu mẫu. Tài khoản: admin@football.local / Admin@12345 (ADMIN), scout@football.local / Scout@12345 (SCOUT).");
 }
 
