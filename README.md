@@ -1,6 +1,6 @@
 # Football Transfer System
 
-Hệ thống hỗ trợ tuyển trạch: quản lý hồ sơ cầu thủ, nhu cầu CLB, shortlist và Matching Engine chấm điểm F/S/R (Tài chính / Chuyên môn / Rủi ro). Dữ liệu gồm 2.702 cầu thủ của 5 giải VĐQG châu Âu, mùa 2025/2026.
+Hệ thống hỗ trợ tuyển trạch: quản lý hồ sơ cầu thủ, nhu cầu CLB, shortlist và Matching Engine chấm điểm F/S/R (Tài chính / Chuyên môn / Rủi ro). Dữ liệu gồm 2.686 cầu thủ của 5 giải VĐQG châu Âu, mùa 2025/2026.
 
 - `backend/`: API Node.js + Express + Prisma, dùng PostgreSQL.
 - `frontend/`: giao diện React (Vite).
@@ -69,7 +69,7 @@ npm run db:setup
 ```
 
 - `npm install`: cài thư viện và tự sinh Prisma Client.
-- `npm run db:setup`: tạo bảng, rồi nạp toàn bộ dữ liệu (2.702 cầu thủ, 102 CLB, thống kê, lịch sử giá, nhu cầu CLB, shortlist).
+- `npm run db:setup`: tạo bảng, rồi nạp toàn bộ dữ liệu (2.686 cầu thủ, 96 CLB, thống kê, lịch sử giá, nhu cầu CLB, shortlist).
 
 Nếu thấy dòng `Đã nạp dữ liệu mẫu...` là thành công.
 
@@ -105,7 +105,7 @@ Mở <http://localhost:5173> và đăng nhập:
 | Email | Mật khẩu | Vai trò |
 |---|---|---|
 | admin@football.local | Admin@12345 | ADMIN – xem và quản lý toàn bộ |
-| scout@football.local | Scout@12345 | SCOUT – chủ các nhu cầu CLB và shortlist mẫu |
+| scout@football.local | Scout@12345 | SCOUT – chủ 5 nhu cầu CLB có sẵn (Arsenal, Bayern, Köln, Gladbach) |
 
 Muốn thử Matching thì đăng nhập bằng tài khoản **scout**, vì các nhu cầu CLB có sẵn thuộc về tài khoản này. Đây là mật khẩu demo công khai, không dùng cho môi trường thật.
 
