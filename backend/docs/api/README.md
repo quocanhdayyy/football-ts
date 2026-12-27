@@ -84,7 +84,7 @@ backend luôn kiểm tra quyền, không dựa vào việc frontend ẩn nút.
 
 Chi tiết request/response và giới hạn ở [API các thực thể](README.md#entities).
 
-- POST /api/matching/v3/search: tự lấy ứng viên import trong phạm vi 5 giải của mùa, chấm và phân trang. Không yêu cầu playerIds, không lưu lịch sử; áp dụng điều kiện vị trí, số phút, điểm vai trò và dung sai phí/lương; tuổi/chân thuận/giải là tùy chọn. Xem [hướng dẫn V3](README.md#matching-v3).
+- POST /api/matching/v3/search: tự lấy ứng viên import trong phạm vi 5 giải của mùa, chấm và phân trang. Không yêu cầu playerIds, không lưu lịch sử; áp dụng điều kiện vị trí, số phút, điểm vai trò, dung sai phí/lương và khoảng tuổi của nhu cầu; chân thuận/giải là tùy chọn. Xem [hướng dẫn V3](README.md#matching-v3).
 
 ## Entities
 
@@ -371,7 +371,7 @@ Body evaluate mẫu (thay requirementId bằng nhu cầu ST thuộc quyền mìn
 
 Chọn `MONEYBALL`, `BALANCED`, `LONG_TERM`, `IMMEDIATE_ROLE`; hoặc bỏ strategy và gửi `pillarWeights:{"financial":30,"squad":50,"risk":20}`. Backend chuẩn hóa về tổng 1. Không gửi cả hai; bỏ cả hai dùng trọng số cấu hình. Không gửi `userId`.
 
-Các options còn lại (không gửi thì dùng mặc định): `allowPositionShift:false`, `contractMinYears:2`, `contractMaxYears:4`, `holdingYears:3`, `minimumAge:null`, `maximumAge:null` (luôn lọc theo minAge/maxAge của nhu cầu; hai option này chỉ thu hẹp thêm), `preferredFoot:null`, `leagues:[]`, `topN:10`. Giải nhận đúng tên Premier League, La Liga, Bundesliga, Serie A, Ligue 1. Tuổi chỉ lọc khi gửi options tương ứng. Dung sai dùng tỷ lệ: 0.2 = 20%, không phải 20.
+Các options còn lại (không gửi thì dùng mặc định): `allowPositionShift:false`, `contractMinYears:2`, `contractMaxYears:4`, `holdingYears:3`, `minimumAge:null`, `maximumAge:null` (luôn lọc theo minAge/maxAge của nhu cầu; hai option này chỉ thu hẹp thêm), `preferredFoot:null`, `leagues:[]`, `topN:10`. Giải nhận đúng tên Premier League, La Liga, Bundesliga, Serie A, Ligue 1. Dung sai dùng tỷ lệ: 0.2 = 20%, không phải 20.
 
 Rank dùng body chung nhưng bỏ `playerId`/`save`, thêm `playerIds:[1700,369]`, `page:1`, `pageSize:20` (tối đa 100). Search bỏ thêm `playerIds`; chỉ tìm trong cohort import của mùa. Không lọc lại tập percentile theo danh sách ID hay options giải. Rank/search không nhận save.
 
@@ -495,7 +495,7 @@ Các API CRUD dùng envelope `{status:"success",data:...}`. Live Matching trả 
 
 **Không nhầm các ID:** `/players/:id` nhận playerId; `/player-stats/:id` nhận ID thống kê; requirementId là ID nhu cầu, không phải clubId. Ví dụ Haaland playerId 1700, ID thống kê 1621 trong dữ liệu local này; máy khác cần tra theo response, không hardcode ID vào FE.
 
-Khi tạo nhu cầu, gửi đủ clubId/position/minAge/maxAge/budget/salaryLimit/priority. `clubId` là **CLB cần tuyển**, không phải bộ lọc CLB đang sở hữu cầu thủ. Người dùng nhập ngân sách phí và trần lương của CLB cần tuyển; Matching tìm ứng viên từ mọi CLB có cầu thủ thuộc tập dữ liệu 5 giải của mùa được chọn. Chỉ `options.leagues` mới giới hạn giải đấu của ứng viên. Với V3, bộ lọc tuổi chỉ bật khi gửi thêm options.minimumAge/maximumAge khi gọi Matching; FE có thể chuyển hai giá trị người dùng nhập sang options nếu muốn lọc cứng. Các vai trò phải thuộc nhóm vị trí cần: CB → CB; RB/LB → FULLBACK; CM/CDM → MIDFIELD; CAM → CAM; LW/RW → WING; ST → ST; GK → GK. Lọc menu vai trò từ `template.roles` theo nhóm này.
+Khi tạo nhu cầu, gửi đủ clubId/position/minAge/maxAge/budget/salaryLimit/priority. `clubId` là **CLB cần tuyển**, không phải bộ lọc CLB đang sở hữu cầu thủ. Người dùng nhập ngân sách phí và trần lương của CLB cần tuyển; Matching tìm ứng viên từ mọi CLB có cầu thủ thuộc tập dữ liệu 5 giải của mùa được chọn. Chỉ `options.leagues` mới giới hạn giải đấu của ứng viên. Với V3, Matching luôn lọc theo minAge/maxAge của nhu cầu; options.minimumAge/maximumAge chỉ thu hẹp thêm. Các vai trò phải thuộc nhóm vị trí cần: CB → CB; RB/LB → FULLBACK; CM/CDM → MIDFIELD; CAM → CAM; LW/RW → WING; ST → ST; GK → GK. Lọc menu vai trò từ `template.roles` theo nhóm này.
 
 Báo giá phải biết ít nhất phí hoặc lương dự kiến và **mỗi số tiền phải có nguồn đi kèm**. Ví dụ:
 

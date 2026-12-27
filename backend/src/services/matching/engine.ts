@@ -111,7 +111,7 @@ async function evaluateBatch(tx: Prisma.TransactionClient, input: MatchingInputV
       const snapshot = { engineVersion: ENGINE_VERSION, evaluatedAt: now, evaluatedOn: asOf, season: input.season, matrixVersion, roleAlgorithm: ROLE_ALGORITHM,
         datasetHash: data.datasetHash, performanceConfigHash: data.configHash, config, weights, strategy: input.strategy ?? "CONFIG_OR_CUSTOM", options: input.options,
         valuationSource: input.valuationSource ?? null, player, requirement, quote, contract, verification, injuries: medical, valuations: values,
-        stats: candidate?.row ?? null, criteria, policies: { overlappingRegionEpisodes: "MERGED", ageRangeSource: "EXPLICIT_OPTIONS_ONLY", missingData: "NULL_NO_REWEIGHT" } };
+        stats: candidate?.row ?? null, criteria, policies: { overlappingRegionEpisodes: "MERGED", ageRangeSource: "REQUIREMENT_NARROWED_BY_OPTIONS", missingData: "NULL_NO_REWEIGHT" } };
       const saved = await tx.matchResult.create({ data: { userId: requirement.userId, requirementId: requirement.id, playerId: player.id, configId: config.id!, totalScore: total!,
         financialScore: finance.score, squadScore: squad, riskScore: riskResult.score, criteriaScores: asJson(criteria), inputSnapshot: asJson(snapshot), prosCons: { pros, cons, warnings }, evaluatedAt: now } });
       await writeAudit(tx, context, "MatchResult", saved.id, "CREATE", undefined, { id: saved.id, playerId: player.id, engineVersion: ENGINE_VERSION, totalScore: saved.totalScore }); resultId = saved.id;

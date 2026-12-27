@@ -591,7 +591,7 @@ Có nhiều nguồn giá thì phải chọn `valuationSource`; không trộn chu
 
 Dùng bốn chiến lược của template hoặc `pillarWeights` tùy chỉnh; tổng dương được chuẩn hóa và trả lại trong response. Không gửi cả hai. Đổi chiến lược không đổi F/S/R khi các đầu vào khác giữ nguyên.
 
-Bộ lọc gồm dung sai phí/lương, nhóm vị trí, phút tối thiểu (900), điểm vai trò tối thiểu (70); tuổi/chân thuận/giải là tùy chọn. **Tuổi chỉ lọc theo options.minimumAge/maximumAge gửi lên; không ngầm áp dụng minAge/maxAge cũ trong nhu cầu CLB.** 900 phút vẫn bị trần vai trò 65, nên không qua mức 70 mặc định; API không tự sửa quy tắc này. Thiếu phí/lương vẫn chưa thể xác nhận qua bộ lọc dù trọng số F bằng 0.
+Bộ lọc gồm dung sai phí/lương, nhóm vị trí, phút tối thiểu (900), điểm vai trò tối thiểu (70) và **khoảng tuổi minAge/maxAge của nhu cầu CLB (luôn áp dụng)**; options.minimumAge/maximumAge chỉ thu hẹp thêm. Chân thuận/giải là tùy chọn. 900 phút vẫn bị trần vai trò 65, nên không qua mức 70 mặc định; API không tự sửa quy tắc này. Thiếu phí/lương vẫn chưa thể xác nhận qua bộ lọc dù trọng số F bằng 0.
 
 - COMPLETE: đủ dữ liệu có trọng số và qua bộ lọc; có điểm tổng.
 - INCOMPLETE: còn thiếu dữ liệu; tổng null, kèm `missing`.
