@@ -1,91 +1,173 @@
 # Football Transfer System
 
-Backend quản lý hồ sơ cầu thủ, nhu cầu CLB, shortlist và Matching Engine F/S/R. Dữ liệu nguồn hiện giới hạn ở 5 giải VĐQG, mùa 2025/2026; thiếu dữ liệu vẫn giữ `null`.
+Hệ thống hỗ trợ tuyển trạch: quản lý hồ sơ cầu thủ, nhu cầu CLB, shortlist và Matching Engine chấm điểm F/S/R (Tài chính / Chuyên môn / Rủi ro). Dữ liệu gồm 2.702 cầu thủ của 5 giải VĐQG châu Âu, mùa 2025/2026.
 
-## Bắt đầu từ đâu?
+- `backend/`: API Node.js + Express + Prisma, dùng PostgreSQL.
+- `frontend/`: giao diện React (Vite).
 
-- [API và hướng dẫn test](backend/docs/api/README.md): xác thực, payload và bàn giao FE.
-- [ERD](backend/docs/erd.md): sơ đồ và ràng buộc database.
-- [Công thức Matching V3 đang triển khai](backend/docs/data.md#v3-stage-3).
-- [Phạm vi và mức đầy đủ của dữ liệu](backend/docs/data.md#overview).
+---
 
-## Git dùng chung cho BE và FE
+## Hướng dẫn chạy trên máy mới
 
-Gốc Git nằm ở `football-ts/`, chứa cả `backend/` và `frontend/`. Chạy `git status`, `git commit` và `git push` từ thư mục này; vẫn chạy các lệnh npm của backend bên trong `backend/`.
+Làm lần lượt từ bước 1 đến bước 6. Lần sau chỉ cần làm [mục "Những lần chạy sau"](#những-lần-chạy-sau).
+
+### Bước 1. Cài phần mềm cần có
+
+| Phần mềm | Ghi chú |
+|---|---|
+| [Node.js](https://nodejs.org) 22 LTS | Kiểm tra: `node -v` |
+| [PostgreSQL](https://www.postgresql.org/download/) 16 trở lên | Khi cài, **ghi nhớ mật khẩu** đặt cho user `postgres` |
+| [Git](https://git-scm.com) | Để tải code |
+
+### Bước 2. Tải code
 
 ```sh
-# Trong football-ts:
-git status
-git push
+git clone https://github.com/quocanhdayyy/football-ts.git
+cd football-ts
 ```
 
-## Chạy backend
+Đã clone từ trước thì chỉ cần `git pull` trong thư mục `football-ts`.
 
-Chạy các lệnh trong thư mục `backend`. Cần Node.js tương thích các dependency trong `package-lock.json`, PostgreSQL và `.env` có `DATABASE_URL`; `PORT` mặc định 3000. Máy mới tạo `.env` từ [mẫu cấu hình](backend/.env.example) rồi điền kết nối của mình. Không đưa `.env` lên Git.
+### Bước 3. Tạo database trống
 
-Máy mới (đã cài PostgreSQL và tạo một database trống, ví dụ `football_transfer`):
+Code trên Git **đã chứa sẵn dữ liệu** (file `backend/seed/football_transfer.dump`), nhưng PostgreSQL trên máy bạn cần có một database trống để nạp vào.
+
+Cách dễ nhất: mở **pgAdmin** (cài kèm PostgreSQL) → chuột phải *Databases* → *Create* → *Database...* → đặt tên `football_transfer` → *Save*.
+
+Hoặc dùng dòng lệnh:
+
+```sh
+psql -U postgres -c "CREATE DATABASE football_transfer;"
+```
+
+### Bước 4. Khai báo kết nối database
+
+Tạo file `backend/.env` từ file mẫu:
 
 ```sh
 cd backend
-cp .env.example .env        # Windows: Copy-Item .env.example .env — rồi sửa DATABASE_URL
-npm install                 # tự sinh Prisma Client
-npm run db:setup            # tạo bảng + nạp dữ liệu thật từ backend/seed/
+cp .env.example .env              # macOS / Linux
+Copy-Item .env.example .env       # Windows PowerShell
+```
+
+Mở `backend/.env` và sửa dòng `DATABASE_URL`. Thay `MAT_KHAU` bằng mật khẩu `postgres` đã đặt ở bước 1:
+
+```env
+DATABASE_URL="postgresql://postgres:MAT_KHAU@localhost:5432/football_transfer?schema=public"
+PORT=3000
+```
+
+> Nếu mật khẩu có ký tự đặc biệt như `@ # / :`, hãy đổi chúng sang dạng mã hóa URL (ví dụ `@` thành `%40`).
+
+### Bước 5. Cài đặt và nạp dữ liệu cho backend (chỉ làm lần đầu)
+
+Vẫn đứng trong thư mục `backend/`:
+
+```sh
+npm install
+npm run db:setup
+```
+
+- `npm install`: cài thư viện và tự sinh Prisma Client.
+- `npm run db:setup`: tạo bảng, rồi nạp toàn bộ dữ liệu (2.702 cầu thủ, 102 CLB, thống kê, lịch sử giá, nhu cầu CLB, shortlist).
+
+Nếu thấy dòng `Đã nạp dữ liệu mẫu...` là thành công.
+
+**Windows:** nếu báo không tìm thấy `pg_restore`, thêm thư mục PostgreSQL vào PATH rồi chạy lại `npm run db:setup` (đổi `18` theo phiên bản đã cài):
+
+```powershell
+$env:Path += ";C:\Program Files\PostgreSQL\18\bin"
+```
+
+### Bước 6. Chạy backend và frontend
+
+Mở **hai terminal**, giữ cả hai chạy trong lúc dùng.
+
+**Terminal 1 – backend:**
+
+```sh
+cd backend
 npm run dev
 ```
 
-Kiểm tra: mở `http://localhost:3000/api/health`, phải thấy `"database":"up"`. FE báo "API disconnected" nghĩa là backend chưa chạy (xem lỗi ở terminal backend); báo database lỗi nghĩa là `DATABASE_URL` sai hoặc PostgreSQL chưa bật.
+Kiểm tra: mở <http://localhost:3000/api/health>, phải thấy `"database":"up"`.
 
-`db:setup` = `prisma migrate deploy` + `db:restore`. `db:restore` đọc `backend/seed/football_transfer.dump` bằng `pg_restore` (cần thư mục `bin` của PostgreSQL trong PATH; Windows: `$env:Path += ";C:\Program Files\PostgreSQL\18\bin"`). Database đã có dữ liệu thì lệnh từ chối; `npm run db:restore -- --force` sẽ **xóa toàn bộ** dữ liệu hiện có rồi nạp lại. Mỗi lần `npm run dev`/`npm start`, backend tự làm mới phạm vi dữ liệu chấn thương *suy luận* về hôm nay (Matching V3 yêu cầu xác minh đến ngày chạy); dữ liệu xác minh thật không bị đổi. Tài khoản đi kèm bản dump:
+**Terminal 2 – frontend:**
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+Mở <http://localhost:5173> và đăng nhập:
 
 | Email | Mật khẩu | Vai trò |
 |---|---|---|
-| admin@football.local | Admin@12345 | ADMIN |
-| scout@football.local | Scout@12345 | SCOUT |
-| scout_demo@football.local | Scout@12345 | SCOUT |
+| admin@football.local | Admin@12345 | ADMIN – xem và quản lý toàn bộ |
+| scout@football.local | Scout@12345 | SCOUT – chủ các nhu cầu CLB và shortlist mẫu |
 
-Đây là mật khẩu demo công khai, không dùng cho môi trường thật. Muốn tự nhập lại dữ liệu từ nguồn, đọc [quy trình nhập](backend/docs/data.md#overview). Database trống thì tạo admin bằng `npm run admin:create`.
+Muốn thử Matching thì đăng nhập bằng tài khoản **scout**, vì các nhu cầu CLB có sẵn thuộc về tài khoản này. Đây là mật khẩu demo công khai, không dùng cho môi trường thật.
 
-API mặc định tại `http://localhost:3000/api`. `GET /api/health` trả trạng thái API kèm `database: "up" | "down"`; trả 503 khi không kết nối được PostgreSQL. Backend chỉ phục vụ API; UI test `/login` đã gỡ. Thử bằng Postman/curl theo [hướng dẫn](backend/docs/api/README.md#testing); giao diện sản phẩm do FE phát triển riêng. Nếu cổng 3000 đang dùng cho ứng dụng khác, chạy `PORT=3001 npm run dev` và đặt base URL FE là `http://localhost:3001/api`.
+---
+
+## Những lần chạy sau
 
 ```sh
-npm run build
-npm start
+git pull                  # lấy code mới (nếu có)
+cd backend && npm install && npm run dev      # terminal 1
+cd frontend && npm install && npm run dev     # terminal 2
 ```
 
-Build tự sinh lại Prisma Client theo `prisma/schema.prisma`, xóa bản `dist` cũ rồi biên dịch. Có thể xóa riêng bản build bằng `npm run clean`.
+Không cần chạy lại `db:setup`. Chỉ chạy lại khi muốn đưa database về đúng bản dữ liệu gốc: `npm run db:restore -- --force`. Lệnh này **xóa toàn bộ dữ liệu hiện có** trong database rồi nạp lại.
 
-## Chạy và build FE để demo
+## Gặp lỗi?
 
-Làm theo mục [Chạy backend](#chạy-backend) ở terminal thứ nhất (khuyến nghị `npm run db:restore` để có dữ liệu thật). Nếu thay vào đó muốn database demo tổng hợp nhỏ:
+| Hiện tượng | Nguyên nhân và cách xử lý |
+|---|---|
+| Frontend báo **API disconnected** | Backend chưa chạy hoặc đã dừng. Xem lỗi ở terminal 1 và chạy lại `npm run dev` trong `backend/`. |
+| Frontend báo lỗi database, hoặc `/api/health` trả `"database":"down"` | Sai `DATABASE_URL` trong `backend/.env` (mật khẩu, tên database) hoặc PostgreSQL chưa bật. |
+| `Thiếu DATABASE_URL` | Chưa tạo file `backend/.env` (bước 4). |
+| `Cannot find module '../generated/prisma/client'` | Chạy `npm install` trong `backend/`. |
+| `db:restore` báo **Database đã có dữ liệu** | Database đã nạp rồi, chỉ cần `npm run dev`. Muốn nạp lại từ đầu: `npm run db:restore -- --force`. |
+| Không tìm thấy `pg_restore` | Thêm thư mục `bin` của PostgreSQL vào PATH (xem bước 5). |
+| `npm ci` báo thiếu `package-lock.json` | Đang đứng sai thư mục: phải `cd backend` hoặc `cd frontend` trước. |
+| Cổng 3000 đã bị dùng | Chạy backend bằng `PORT=3001 npm run dev` (Windows PowerShell: `$env:PORT=3001; npm run dev`), tạo `frontend/.env` với `VITE_API_BASE_URL=http://localhost:3001/api`. |
+| Matching không có cầu thủ nào được xếp hạng | Khởi động lại backend bằng `npm run dev`; mỗi lần khởi động, backend tự cập nhật mốc dữ liệu chấn thương suy luận về ngày hiện tại. |
 
-```powershell
-cd backend
-npm run admin:create
-npm run demo:seed
-npm run dev
+**Lưu ý:** mỗi máy có database riêng. Dữ liệu sửa trên máy này không tự xuất hiện trên máy khác; muốn dùng chung thì cần đưa database lên một máy chủ PostgreSQL chung.
+
+---
+
+## Dành cho nhóm phát triển
+
+### Tài liệu
+
+- [API và hướng dẫn test](backend/docs/api/README.md): xác thực, payload và bàn giao FE.
+- [ERD](backend/docs/erd.md): sơ đồ và ràng buộc database.
+- [Công thức Matching V3](backend/docs/data.md#v3-stage-3).
+- [Phạm vi và mức đầy đủ của dữ liệu](backend/docs/data.md#overview).
+
+### Git
+
+Gốc Git là thư mục `football-ts/`, chứa cả `backend/` và `frontend/`. Chạy `git status`, `git commit`, `git push` ở thư mục gốc; chạy lệnh npm bên trong `backend/` hoặc `frontend/`. Không đưa `.env` lên Git.
+
+### Dữ liệu
+
+- `npm run db:setup` = `prisma migrate deploy` + `npm run db:restore`.
+- File dump chỉ chứa dữ liệu (không chứa cấu trúc bảng); cấu trúc bảng do migration tạo.
+- Mỗi lần `npm run dev` / `npm start`, backend chạy `data:refresh-coverage`: Matching V3 yêu cầu dữ liệu chấn thương được xác minh đến ngày chạy, nên các dòng *suy luận* (`INFERRED_V1`, `DEMO_SEED`) được dời mốc về hôm nay. Dữ liệu xác minh thật không bị đổi. Nếu bước này lỗi (ví dụ chưa bật PostgreSQL) thì chỉ cảnh báo, server vẫn khởi động.
+- Database trống, không muốn nạp dump: tạo admin bằng `npm run admin:create`; `npm run demo:seed` tạo một bộ nhỏ dữ liệu tổng hợp có nhãn `DEMO_SEED` (không phải thống kê thật).
+- Tự nhập lại dữ liệu từ nguồn: đọc [quy trình nhập](backend/docs/data.md#overview).
+
+### Build
+
+```sh
+cd backend && npm run build && npm start        # API tại http://localhost:3000/api
+cd frontend && npm run build && npm run preview # FE tại http://localhost:4173
 ```
 
-`demo:seed` chỉ dành cho database demo: tạo 16 cầu thủ, 6 CLB, nhu cầu, shortlist và lịch sử giá với nhãn `DEMO_SEED` / `DEMO_SYNTHETIC_FIXTURE_V1`. Đây là dữ liệu tổng hợp để thử luồng API, không phải thống kê thật và không dùng để đánh giá tuyển trạch. Script tự bỏ qua nếu dữ liệu demo đã tồn tại.
-
-Mở terminal thứ hai ở `frontend/`:
-
-```powershell
-npm install
-Copy-Item .env.example .env
-npm run dev
-```
-
-Mở URL Vite in ra (mặc định `http://localhost:5173`), đăng nhập bằng tài khoản đã tạo trong backend. `frontend/.env` mặc định gọi `http://localhost:3000/api`; sửa `VITE_API_BASE_URL` nếu backend ở host/cổng khác. Để tạo tài khoản đầu tiên, dùng `npm run admin:create` trong `backend/`.
-
-Build bản demo tĩnh:
-
-```powershell
-cd frontend
-npm run build
-npm run preview
-```
-
-Vite tạo bản build trong `frontend/dist/`; `npm run preview` phục vụ bản build local (mặc định cổng 4173). Build FE chỉ biên dịch giao diện, không cần truy cập database; các luồng đăng nhập, nhu cầu CLB và Matching cần backend cùng dữ liệu đã chuẩn bị.
+Build backend tự sinh lại Prisma Client, xóa `dist` cũ rồi biên dịch. Build FE chỉ biên dịch giao diện, không cần database.
 
 ## Cấu trúc
 
